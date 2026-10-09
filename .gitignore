@@ -1,0 +1,38 @@
+# Simulink caches and generated code
+slprj/
+work/
+*.slxc
+*.slx.autosave
+*.slx.r20*
+*.mdl.autosave
+codegen/
+*_ert_rtw/
+*_grt_rtw/
+*_sfun.mexw64
+sfprj/
+
+# MATLAB editor backups and temporary files
+*.asv
+*.m~
+*.mex*
+*.mlx.autosave
+octave-workspace
+
+# Arduino build output
+*.elf
+*.hex
+*.bin
+*.o
+
+# buildtool cache and results
+.buildtool/
+results/
+
+# Raw video stays out of the repo (see docs/setup/git-workflow.md)
+media/raw/
+
+# OS and editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/

@@ -1,0 +1,11 @@
+# Default reviewer for everything: the team lead.
+* @ELBOV21
+
+# Add one line per area when names are mapped to roles.
+# The last matching line wins. Examples:
+# /models/plant/        @role-B-username
+# /models/controllers/  @role-C-username @role-D-username
+# /models/supervisor/   @role-D-username
+# /models/hil/          @role-A-username
+# /app/                 @role-F-username
+# /hardware/            @role-E-username

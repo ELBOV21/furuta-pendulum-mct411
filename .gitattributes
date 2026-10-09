@@ -1,0 +1,34 @@
+# Text files: normalise line endings
+* text=auto
+*.m text
+*.md text
+*.csv text
+*.xml text
+
+# MATLAB project definition: keep the line endings MATLAB writes
+resources/project/** text eol=lf
+*.prj text eol=lf
+
+# MATLAB and Simulink binary files: never merge or diff as text
+*.slx binary
+*.mdl binary
+*.sldd binary
+*.slxp binary
+*.mlapp binary
+*.mlx binary
+*.mat binary
+*.fig binary
+*.mexw64 binary
+*.pdf binary
+*.png binary
+*.jpg binary
+
+# Large CAD and media files: Git LFS
+*.step filter=lfs diff=lfs merge=lfs -text
+*.stp filter=lfs diff=lfs merge=lfs -text
+*.stl filter=lfs diff=lfs merge=lfs -text
+*.sldprt filter=lfs diff=lfs merge=lfs -text
+*.sldasm filter=lfs diff=lfs merge=lfs -text
+*.f3d filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text
+*.mov filter=lfs diff=lfs merge=lfs -text
