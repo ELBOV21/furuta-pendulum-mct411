@@ -17,8 +17,8 @@ P.keAsymmetry = 0.06;              % Ke is 6 % above the mean CW (Dir 0), 6 % be
 
 %% Driver and supply (identified)
 P.Vmax = 12.1;                     % V, supply, measured at the motor at duty 1.0
-P.driverGain = 1.01;               % motor voltage = driverGain*duty*12 V + driverOffset
-P.driverOffset = -0.12;            % V
+P.driverGain = 1.00;               % motor voltage = driverGain*duty*Vmax + driverOffset
+P.driverOffset = -0.12;            % V, fit over duty 0.2 to 1.0
 P.dutyStart = 0.17;                % duty that starts the motor from rest (0.18 CCW, 0.16 CW)
 P.dutyStop = 0.06;                 % duty below which a turning motor stops
 
