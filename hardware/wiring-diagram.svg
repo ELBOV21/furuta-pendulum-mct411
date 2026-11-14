@@ -8,7 +8,7 @@
 </defs>
 <rect width="1800" height="1360" fill="#f8f9fb"/>
 <text x="40" y="58" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#212529" text-anchor="start" font-weight="700">Furuta pendulum: wiring</text>
-<text x="40" y="86" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#495057" text-anchor="start" font-weight="normal">ESP32 DevKit 38-pin USB-C  ·  Cytron MD10C  ·  JGB37-520 gear motor with Hall encoder  ·  MT6701 magnetic angle sensor</text>
+<text x="40" y="86" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" fill="#495057" text-anchor="start" font-weight="normal">ESP32 DevKit 38-pin USB-C  ·  Cytron MD10C  ·  JGB37-520 gear motor with Hall encoder  ·  MT6701 magnetic angle sensor  ·  XL4015 buck converter</text>
 <rect x="40" y="790" width="540" height="252" rx="10" fill="#ffffff" stroke="#dee2e6"/>
 <text x="56" y="818" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#212529" text-anchor="start" font-weight="700">Wires</text>
 <text x="326" y="818" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#212529" text-anchor="start" font-weight="700">Motor cable (factory colours)</text>
@@ -314,7 +314,7 @@
 <text x="80" y="496" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#5c3c00" text-anchor="start" font-weight="normal">Angle: read register 0x03 then 0x04; (r03 &lt;&lt; 6) | (r04 &gt;&gt; 2), 16384 counts per turn.</text>
 <text x="80" y="516" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#5c3c00" text-anchor="start" font-weight="normal">MODE is not on the header, so the module works in I2C mode. A/B output would</text>
 <text x="80" y="536" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#5c3c00" text-anchor="start" font-weight="normal">need MODE (chip pin 2) tied to GND and the EEPROM programmed at 5 V first.</text>
-<rect x="1060" y="1150" width="700" height="178" rx="10" fill="#ffffff" stroke="#dee2e6"/>
+<rect x="1060" y="1150" width="700" height="196" rx="10" fill="#ffffff" stroke="#dee2e6"/>
 <text x="1078" y="1176" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#212529" text-anchor="start" font-weight="700">Notes</text>
 <text x="1078" y="1200" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#343a40" text-anchor="start" font-weight="normal">1. Ground is common: supply −, MD10C GND, ESP32 GND, motor encoder and MT6701.</text>
 <text x="1078" y="1218" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#343a40" text-anchor="start" font-weight="normal">    The ESP32 GND pins are joined on the board.</text>
@@ -341,7 +341,7 @@
 <rect x="1570" y="270" width="60" height="60" rx="8" fill="#f5c400" stroke="#8a6d00" stroke-width="1.5"/>
 <circle cx="1600" cy="300" r="22" fill="url(#mush)" stroke="#6b0000" stroke-width="1.5"/>
 <text x="1548" y="294" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#212529" text-anchor="end" font-weight="700">E-stop (planned)</text>
-<text x="1548" y="313" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#495057" text-anchor="end" font-weight="normal">Breaks +12 V to the MD10C</text>
+<text x="1548" y="313" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#495057" text-anchor="end" font-weight="normal">Breaks +12 V to the MD10C only</text>
 <rect x="1491.8" y="356" width="46.5" height="18" rx="9" fill="#ffffff" stroke="#e03131" stroke-width="1.6"/>
 <text x="1515" y="369" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">+12 V</text>
 <rect x="1642.8" y="347" width="34.3" height="18" rx="9" fill="#ffffff" stroke="#212529" stroke-width="1.6"/>
@@ -451,4 +451,53 @@
 <text x="600" y="288" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">VCC · 3V3</text>
 <rect x="491.9" y="303" width="156.3" height="18" rx="9" fill="#ffffff" stroke="#0ca678" stroke-width="1.6"/>
 <text x="570" y="316" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">OUT · GPIO34 (optional)</text>
+<!-- XL4015 buck converter: 12 V to 5 V for the ESP32 (planned) -->
+<path d="M1600,251 L1768.0,251.0 Q1780,251 1780.0,263.0 L1780,619" fill="none" stroke="#f8f9fb" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1600,251 L1768.0,251.0 Q1780,251 1780.0,263.0 L1780,619" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1600,251 L1768.0,251.0 Q1780,251 1780.0,263.0 L1780,619" fill="none" stroke="#e03131" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path d="M1660,300 L1743.0,300.0 Q1755,300 1755.0,312.0 L1755,619" fill="none" stroke="#f8f9fb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1660,300 L1743.0,300.0 Q1755,300 1755.0,312.0 L1755,619" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1660,300 L1743.0,300.0 Q1755,300 1755.0,312.0 L1755,619" fill="none" stroke="#212529" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<circle cx="1600" cy="251" r="4.5" fill="#e03131" stroke="#1b1f24" stroke-width="1.2"/>
+<circle cx="1660" cy="300" r="4.5" fill="#212529" stroke="#1b1f24" stroke-width="1.2"/>
+<path d="M1612,707 L1107.0,707.0 Q1095,707 1095.0,719.0 L1095.0,913.0 Q1095,925 1083.0,925.0 L782.0,925.0 Q770,925 770.0,913.0 L770,854" fill="none" stroke="#f8f9fb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1612,707 L1107.0,707.0 Q1095,707 1095.0,719.0 L1095.0,913.0 Q1095,925 1083.0,925.0 L782.0,925.0 Q770,925 770.0,913.0 L770,854" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1612,707 L1107.0,707.0 Q1095,707 1095.0,719.0 L1095.0,913.0 Q1095,925 1083.0,925.0 L782.0,925.0 Q770,925 770.0,913.0 L770,854" fill="none" stroke="#a0522d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<path d="M1612,721 L1122.0,721.0 Q1110,721 1110.0,733.0 L1110.0,925.0 Q1110,937 1098.0,937.0 L735,937" fill="none" stroke="#f8f9fb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1612,721 L1122.0,721.0 Q1110,721 1110.0,733.0 L1110.0,925.0 Q1110,937 1098.0,937.0 L735,937" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1612,721 L1122.0,721.0 Q1110,721 1110.0,733.0 L1110.0,925.0 Q1110,937 1098.0,937.0 L735,937" fill="none" stroke="#212529" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<circle cx="770" cy="854" r="4.5" fill="#a0522d" stroke="#1b1f24" stroke-width="1.2"/>
+<circle cx="735" cy="937" r="4.5" fill="#212529" stroke="#1b1f24" stroke-width="1.2"/>
+<rect x="1314.0" y="698" width="92.0" height="18" rx="9" fill="#ffffff" stroke="#a0522d" stroke-width="1.6"/>
+<text x="1360" y="711" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">5 V · ESP32 5V</text>
+<rect x="943.0" y="916" width="34.0" height="18" rx="9" fill="#ffffff" stroke="#a0522d" stroke-width="1.6"/>
+<text x="960" y="929" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">5 V</text>
+<rect x="1677.0" y="242" width="46.0" height="18" rx="9" fill="#ffffff" stroke="#e03131" stroke-width="1.6"/>
+<text x="1700" y="255" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" fill="#212529" text-anchor="middle" font-weight="600">+12 V</text>
+<rect x="1600" y="606" width="190" height="125" rx="6" fill="#1f5fa8" stroke="#123a66" stroke-width="1.5"/>
+<rect x="1688" y="652" width="46" height="46" rx="7" fill="#3a3f45" stroke="#1b1f24"/><circle cx="1711" cy="675" r="14" fill="#5c636a" stroke="#2b2f33"/>
+<rect x="1640" y="664" width="16" height="16" rx="2" fill="#4dabf7" stroke="#123a66"/><circle cx="1648" cy="672" r="4" fill="#d4a940"/>
+<rect x="1662" y="664" width="16" height="16" rx="2" fill="#4dabf7" stroke="#123a66"/><circle cx="1670" cy="672" r="4" fill="#d4a940"/>
+<rect x="1740" y="606" width="50" height="26" rx="3" fill="#2b8a3e" stroke="#1b5e20"/>
+<rect x="1600" y="696" width="24" height="35" rx="3" fill="#2b8a3e" stroke="#1b5e20"/>
+<circle cx="1755" cy="619" r="5.5" fill="#c0c4c8" stroke="#495057"/><circle cx="1755" cy="619" r="3" fill="#212529" stroke="#1b1f24" stroke-width="1.2"/>
+<circle cx="1780" cy="619" r="5.5" fill="#c0c4c8" stroke="#495057"/><circle cx="1780" cy="619" r="3" fill="#e03131" stroke="#1b1f24" stroke-width="1.2"/>
+<circle cx="1612" cy="707" r="5.5" fill="#c0c4c8" stroke="#495057"/><circle cx="1612" cy="707" r="3" fill="#a0522d" stroke="#1b1f24" stroke-width="1.2"/>
+<circle cx="1612" cy="721" r="5.5" fill="#c0c4c8" stroke="#495057"/><circle cx="1612" cy="721" r="3" fill="#212529" stroke="#1b1f24" stroke-width="1.2"/>
+<text x="1755" y="644" font-family="Consolas, Menlo, monospace" font-size="9" fill="#ffffff" text-anchor="middle" font-weight="700">IN−</text>
+<text x="1780" y="644" font-family="Consolas, Menlo, monospace" font-size="9" fill="#ffffff" text-anchor="middle" font-weight="700">IN+</text>
+<text x="1628" y="711" font-family="Consolas, Menlo, monospace" font-size="9" fill="#ffffff" text-anchor="start" font-weight="700">OUT+</text>
+<text x="1628" y="725" font-family="Consolas, Menlo, monospace" font-size="9" fill="#ffffff" text-anchor="start" font-weight="700">OUT−</text>
+<text x="1610" y="626" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#ffffff" text-anchor="start" font-weight="700">XL4015 · 5 A</text>
+<text x="1610" y="643" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#d0ebff" text-anchor="start" font-weight="normal">12 V → 5.0 V</text>
+<text x="1610" y="694" font-family="Consolas, Menlo, monospace" font-size="9" fill="#d0ebff" text-anchor="start" font-weight="normal">CV   CC</text>
+<path d="M330,962 L370,962" fill="none" stroke="#f8f9fb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330,962 L370,962" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330,962 L370,962" fill="none" stroke="#e03131" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<text x="382" y="966" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#212529" text-anchor="start" font-weight="normal">12 V to XL4015 IN+ (planned)</text>
+<path d="M330,982 L370,982" fill="none" stroke="#f8f9fb" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330,982 L370,982" fill="none" stroke="#1b1f24" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M330,982 L370,982" fill="none" stroke="#a0522d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7"/>
+<text x="382" y="986" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#212529" text-anchor="start" font-weight="normal">XL4015 5 V to ESP32 5V (planned)</text>
+<text x="1078" y="1326" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" fill="#343a40" text-anchor="start" font-weight="normal">6. XL4015 (planned): set OUT to 5.0 V before connecting. Use USB or the buck for 5 V, not both at once.</text>
 </svg>

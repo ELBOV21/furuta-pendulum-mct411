@@ -1,8 +1,8 @@
 # Wiring
 
-How the ESP32, the Cytron MD10C driver, the JGB37-520 motor and the encoders connect. Pin numbers are ESP32 GPIO numbers. Depending on the seller, the board silkscreen shows them as `18`, `G18`, `IO18` or `D18`.
+How the ESP32, the Cytron MD10C driver, the JGB37-520 motor, the encoders and the XL4015 buck converter connect. Pin numbers are ESP32 GPIO numbers. Depending on the seller, the board silkscreen shows them as `18`, `G18`, `IO18` or `D18`.
 
-**Status (2026-10-29).** The motor, driver and motor encoder are wired and were tested in the motor identification runs of 2026-10-22. The pendulum sensor is an MT6701 magnetic angle sensor, wired to the ESP32 and tested on the bench (2026-10-24), not yet mounted on the arm. The emergency stop is planned and not wired yet.
+**Status (2026-10-29).** The motor, driver and motor encoder are wired and were tested in the motor identification runs of 2026-10-22. The pendulum sensor is an MT6701 magnetic angle sensor, wired to the ESP32 and tested on the bench (2026-10-24), not yet mounted on the arm. The emergency stop is planned and not wired yet. The XL4015 buck converter (2026-11-14, in the CAD model `cad/FurutaRig.step`) is planned: it will power the ESP32 from the 12 V supply so the rig can run without the laptop.
 
 ![Wiring diagram](wiring-diagram.svg)
 
@@ -15,8 +15,9 @@ How the ESP32, the Cytron MD10C driver, the JGB37-520 motor and the encoders con
 | JGB37-520 gear motor with Hall encoder | Drives the arm | 12 V, gear ratio Ng = 56, 11 PPR encoder on the motor shaft, encoder supply 3.3 V |
 | 12 V DC supply | Motor power | 12.1 V measured at the motor at duty 1.0. Must deliver the stall current |
 | MT6701 magnetic angle sensor, 5-pin module (GND, SDA, SCL, VCC, OUT) | Measures θ1 | 14-bit absolute angle (16384 counts per turn) over I2C, address 0x06. Needs a diametric magnet on the pendulum shaft |
-| Emergency stop (planned) | Cuts motor power | Physical switch in the +12 V line (FP-58, FP-60) |
-| Laptop with MATLAB R2026a | Build, deploy, Monitor & Tune | The USB cable also powers the ESP32 |
+| Emergency stop (planned) | Cuts motor power | Physical switch in the +12 V line to the MD10C (FP-58, FP-60) |
+| XL4015 buck converter module, 5 A (planned) | 5 V for the ESP32 from the 12 V supply | Adjustable output, 1.25 to 32 V, set to 5.0 V. Input taken before the emergency stop, so the ESP32 stays powered when the stop is pressed |
+| Laptop with MATLAB R2026a | Build, deploy, Monitor & Tune | The USB cable also powers the ESP32 when the buck is not connected |
 
 ## Pin map
 
@@ -28,7 +29,8 @@ Header positions count from the antenna end (pin 1) towards the USB-C connector 
 | GPIO34 | left 5 | MT6701 analog angle, ADC1 (optional) | MT6701 `OUT` | Optional |
 | GPIO25 | left 9 | Motor encoder A, PCNT unit 0 | Motor encoder C1 (yellow) | Wired |
 | GPIO26 | left 10 | Motor encoder B, PCNT unit 0 | Motor encoder C2 (green) | Wired |
-| GND | left 14 | Common ground | Motor encoder GND (black) | Wired |
+| GND | left 14 | Common ground | Motor encoder GND (black), XL4015 `OUT−` | Wired (XL4015 planned) |
+| 5V | left 19 | 5 V input to the board's 3.3 V regulator | XL4015 `OUT+` | Planned |
 | GPIO22 | right 3 | I2C SCL | MT6701 `SCL` | Bench-tested |
 | GPIO21 | right 6 | I2C SDA | MT6701 `SDA` | Bench-tested |
 | GND | right 7 | Common ground | MD10C `GND`, MT6701 `GND` | Wired |
@@ -43,7 +45,23 @@ The board joins all its GND pins together, so any GND pin works. The table shows
 
 1. Supply `+` → emergency stop (when fitted) → MD10C `POWER +`.
 2. Supply `−` → MD10C `POWER −`.
-3. The ESP32 runs from the laptop's USB. The 12 V supply does not power it.
+3. Supply `+` (before the emergency stop) → XL4015 `IN+`. Supply `−` → XL4015 `IN−`. Planned.
+4. XL4015 `OUT+` → ESP32 `5V`. XL4015 `OUT−` → ESP32 GND. Planned.
+5. Until the XL4015 is fitted, the ESP32 runs from the laptop's USB and the 12 V supply does not power it.
+
+### XL4015 buck converter (planned)
+
+| XL4015 terminal | Connects to |
+|---|---|
+| `IN+` | Supply `+`, before the emergency stop |
+| `IN−` | Supply `−` |
+| `OUT+` | ESP32 `5V` (left 19) |
+| `OUT−` | ESP32 GND (left 14) |
+
+- **Set the output first.** The module's output is adjustable and may arrive set to any voltage. With nothing on the output, turn the CV potentiometer until a multimeter reads 5.0 V at `OUT+`/`OUT−`. Only then connect it to the ESP32. More than about 6 V on the `5V` pin can destroy the board's regulator.
+- **One 5 V source at a time.** The ESP32 DevKitC documentation allows only one supply at a time: USB, the `5V` pin or the `3V3` pin. If the board has no diode between the USB connector and the `5V` pin, the buck and the laptop would feed each other. Unplug the buck's `OUT+` wire while the USB cable is connected, or fit a Schottky diode (for example 1N5819, anode at the buck) in the `OUT+` wire. The diode drops about 0.3 V, which the 3.3 V regulator tolerates.
+- `IN−` and `OUT−` are joined on the module, so it also ties the supply's negative to the ESP32 ground, which the common ground needs anyway.
+- The input is taken **before** the emergency stop on purpose: the stop must cut the motor only, so the ESP32 keeps running, keeps logging and sees the stop.
 
 ### Cytron MD10C
 
@@ -93,7 +111,7 @@ The module has 5 pins, in this order: GND, SDA, SCL, VCC, OUT.
 
 ## Ground
 
-All grounds are common: supply `−`, MD10C `GND`, ESP32 GND, the motor encoder ground and the MT6701 ground. Without the shared ground the PWM and DIR levels have no reference and the encoder counts are noisy. The MD10C joins its logic `GND` to `POWER −` on the board, so the supply's negative also reaches the laptop through USB.
+All grounds are common: supply `−`, MD10C `GND`, ESP32 GND, the motor encoder ground, the MT6701 ground and the XL4015 `IN−`/`OUT−`. Without the shared ground the PWM and DIR levels have no reference and the encoder counts are noisy. The MD10C joins its logic `GND` to `POWER −` on the board, so the supply's negative also reaches the laptop through USB.
 
 ## Signs and scaling
 
@@ -125,4 +143,5 @@ During the motor identification (M2, M4), a 0.994 Ω, 0.5 W shunt sat in one mot
 1. Check every GPIO wire against the pin map. Nothing above 3.3 V may reach a GPIO.
 2. Check that the ground is common.
 3. Connect USB first and confirm that the encoder counts by hand. Then switch on the 12 V supply with Enable = 0.
-4. When the emergency stop is fitted, press it while the motor runs. The motor must stop and the ESP32 must stay powered.
+4. Before the XL4015 is first connected to the ESP32: set and measure 5.0 V on its output with the ESP32 disconnected.
+5. When the emergency stop is fitted, press it while the motor runs. The motor must stop and the ESP32 must stay powered.
