@@ -6,6 +6,8 @@ function P = furutaParams()
 %                 "Motor Parameter Identification - JGB37-520" doc)
 %     measured    measured on the assembled rig (2026-10-31), replace with
 %                 the CAD value when it is available
+%     CAD         from hardware/cad (SolidWorks model, 2026-11-14) with the
+%                 measured masses, see analysis/PendulumMassProperties.slx
 %     estimate    not measured yet; replace after the rig tests (FP-61)
 %   Friction and the motor's lumped gains are at the output shaft (arm side).
 
@@ -37,11 +39,11 @@ P.stickBand = 0.01;                % rad/s, arm counts as stopped below this spe
 
 %% Pendulum (printed hub, rod and end disc with a coin inside it)
 P.Lp = 0.097;                      % m, full pendulum length, for drawing (measured)
-P.m1 = 0.015;                      % kg (measured)
-P.l1 = 0.06;                       % m, joint to centre of mass (estimate: end disc with a coin,
-                                   % disc centre 7.7 cm from the joint)
-P.J1 = 1.3e-5;                     % kg*m^2, about the centre of mass (estimate: shape from a
-                                   % photo with the coin in the disc; check with a free swing)
+P.m1 = 0.015;                      % kg, printed part 7 g + coin 8 g (measured)
+P.l1 = 0.0612;                     % m, joint to centre of mass (CAD: printed part scaled to 7 g
+                                   % plus the 8 g, 25 mm coin at the disc centre, 74 mm out)
+P.J1 = 1.04e-5;                    % kg*m^2, about the centre of mass (CAD, same model; uniform
+                                   % plastic density assumed, check with a free swing)
 P.b1 = 5.0e-5;                     % N*m*s/rad, pendulum bearing (estimate; identify after the
                                    % bearing is replaced)
 
