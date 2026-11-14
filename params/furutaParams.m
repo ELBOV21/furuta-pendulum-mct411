@@ -35,12 +35,13 @@ P.Ts0 = 0.19;                      % N*m, breakaway friction from rest (identifi
 P.stickBand = 0.01;                % rad/s, arm counts as stopped below this speed in the
                                    % stick-slip friction model (simulation setting)
 
-%% Pendulum (printed hub, rod and end disc; l1 and J1 to be replaced by the swing test)
+%% Pendulum (printed hub, rod and end disc with a coin inside it)
 P.Lp = 0.097;                      % m, full pendulum length, for drawing (measured)
 P.m1 = 0.015;                      % kg (measured)
-P.l1 = 0.049;                      % m, joint to centre of mass (estimate from a photo:
-                                   % 4.1 to 5.6 cm, depending on the metal at the pivot)
-P.J1 = 1.65e-5;                    % kg*m^2, about the centre of mass (estimate from a photo)
+P.l1 = 0.06;                       % m, joint to centre of mass (estimate: end disc with a coin,
+                                   % disc centre 7.7 cm from the joint)
+P.J1 = 1.3e-5;                     % kg*m^2, about the centre of mass (estimate: shape from a
+                                   % photo with the coin in the disc; check with a free swing)
 P.b1 = 5.0e-5;                     % N*m*s/rad, pendulum bearing (estimate; identify after the
                                    % bearing is replaced)
 
