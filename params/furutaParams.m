@@ -4,6 +4,8 @@ function P = furutaParams()
 %   scripts use. Each value states its unit and its source:
 %     identified  measured on the rig (motor tests of 2026-10-22, see the
 %                 "Motor Parameter Identification - JGB37-520" doc)
+%     measured    measured on the assembled rig (2026-10-31), replace with
+%                 the CAD value when it is available
 %     estimate    not measured yet; replace after the rig tests (FP-61)
 %   Friction and the motor's lumped gains are at the output shaft (arm side).
 
@@ -13,7 +15,7 @@ P.Rm = 9.04;                       % ohm, stall + steady-speed fit (+-0.19 ohm, 
 P.Ke = 0.0170;                     % V*s/rad, motor side, mean of both directions (+-6 % by direction)
 P.Kt = P.Ke;                       % N*m/A, equal to Ke in SI units
 P.Vb = 0.13;                       % V, brush drop, steady-speed + stall fit
-P.keAsymmetry = 0.06;              % Ke is 6 % above the mean CW (Dir 0), 6 % below CCW (Dir 1)
+P.keAsymmetry = 0.06;              % Ke is 6 % above the mean CW, 6 % below CCW
 
 %% Driver and supply (identified)
 P.Vmax = 12.1;                     % V, supply, measured at the motor at duty 1.0
@@ -22,25 +24,24 @@ P.driverOffset = -0.12;            % V, fit over duty 0.2 to 1.0
 P.dutyStart = 0.17;                % duty that starts the motor from rest (0.18 CCW, 0.16 CW)
 P.dutyStop = 0.06;                 % duty below which a turning motor stops
 
-%% Arm (motor + gearbox friction identified; arm itself estimated)
-P.L0 = 0.15;                       % m, motor axis to pendulum joint (estimate, measure)
-armMass = 0.10;                    % kg (estimate, weigh)
-tipMass = 0.03;                    % kg, pendulum encoder and bearing (estimate, weigh)
-rotorInertia = 1.0e-6;             % kg*m^2, motor side (estimate; J0 comes from the step test)
-P.J0 = armMass*P.L0^2/3 + tipMass*P.L0^2 + rotorInertia*P.Ng^2;   % kg*m^2 (estimate)
-P.b0 = 3.1e-3;                     % N*m*s/rad, motor + gearbox viscous friction (identified, +-15 %);
-                                   % arm bearing to be added after the step test
+%% Arm (identified; J0 and b0 from the arm step test of 2026-11-01, 6 runs)
+P.L0 = 0.077;                      % m, motor axis to pendulum joint (measured, about)
+P.J0 = 5.2e-3;                     % kg*m^2, arm and rotor through the gearbox (identified, +-4.4 %);
+                                   % alpha fit minus m1*L0^2, with kU, kB and Tc0 held fixed
+P.b0 = 5.9e-3;                     % N*m*s/rad, motor, gearbox and arm viscous friction (identified,
+                                   % +-16 %); weakly set, kB is 17 times larger
 P.Tc0 = 0.039;                     % N*m, running Coulomb friction (identified, 0.037 CCW / 0.041 CW)
 P.Ts0 = 0.19;                      % N*m, breakaway friction from rest (identified, one run per direction)
 P.stickBand = 0.01;                % rad/s, arm counts as stopped below this speed in the
                                    % stick-slip friction model (simulation setting)
 
-%% Pendulum (estimate: uniform rod; identify with the free-swing test)
-P.Lp = 0.25;                       % m, full pendulum length, for drawing (estimate)
-P.m1 = 0.050;                      % kg (estimate, weigh)
-P.l1 = P.Lp/2;                     % m, joint to centre of mass (estimate, balance on an edge)
-P.J1 = P.m1*P.Lp^2/12;             % kg*m^2, about the centre of mass (estimate)
-P.b1 = 5.0e-5;                     % N*m*s/rad, pendulum bearing (estimate)
+%% Pendulum (uniform rod until the CAD values are available)
+P.Lp = 0.25;                       % m, full pendulum length, for drawing (estimate, from CAD later)
+P.m1 = 0.015;                      % kg (measured)
+P.l1 = P.Lp/2;                     % m, joint to centre of mass (estimate, from CAD later)
+P.J1 = P.m1*P.Lp^2/12;             % kg*m^2, about the centre of mass (estimate, from CAD later)
+P.b1 = 5.0e-5;                     % N*m*s/rad, pendulum bearing (estimate; identify after the
+                                   % bearing is replaced)
 
 P.g = 9.81;                        % m/s^2
 
@@ -54,10 +55,12 @@ P.kB = P.Ng^2*P.Kt*P.Ke/P.Rm;      % N*m*s/rad, back-EMF damping (0.100)
 
 %% Sensing and sampling
 P.Ts = 0.01;                       % s, controller sample time used in the motor tests
-                                   % (ESP32 loop-rate test T06 still open)
+                                   % (the ESP32 runs both sensors and the motor at 5 ms;
+                                   % not yet tested with a controller running)
 P.countsArm = 4*11*P.Ng;           % counts/rev, 11 PPR Hall encoder, quadrature, after gearbox (2464, measured)
 P.encoderSignArm = -1;             % counts fall for CCW (positive theta0); identified
-P.dirPositive = 1;                 % driver Dir pin level that turns the arm CCW; identified
-P.countsPendulum = 4*600;          % counts/rev, 600 PPR optical encoder, quadrature (estimate, part not chosen)
+P.dirPositive = 0;                 % driver Dir pin level that turns the arm CCW; identified
+                                   % 2026-10-31 (motor leads reversed since the motor tests)
+P.countsPendulum = 2^14;           % counts/rev, MT6701 magnetic angle sensor, 14-bit angle over I2C
 P.velocityCutoff = 15;             % Hz, low-pass on the velocity estimate (design choice)
 end
