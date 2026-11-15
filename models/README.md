@@ -6,7 +6,7 @@ Simulink and Stateflow models. One small file per subsystem, connected by model 
 |---|---|
 | `plant/` | Analytic nonlinear plant and the Simscape Multibody plant |
 | `controllers/` | PID, pole placement, LQR and swing-up laws |
-| `supervisor/` | Stateflow chart and the top controller model `FurutaController.slx` |
+| `supervisor/` | Top controller model `FurutaController.slx`, its buses (`FurutaInterface.sldd`), the mode enumeration and the supervisor |
 | `hil/` | Hardware harness: controller reference plus Arduino IO blocks |
 | `twin/` | Digital twin model or geometry |
 

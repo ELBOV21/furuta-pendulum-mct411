@@ -64,6 +64,13 @@ P.delta = P.m1*P.g*P.l1;           % N*m, gravity
 P.kU = P.Ng*P.Kt/P.Rm;             % N*m/V, voltage to torque (0.105)
 P.kB = P.Ng^2*P.Kt*P.Ke/P.Rm;      % N*m*s/rad, back-EMF damping (0.100)
 
+%% Safety limits enforced by the controller's safety gate (design choice)
+P.uLimit = 10;                     % V, largest voltage the controller ever sends: below the
+                                   % supply (Vmax), above the 6 V balancing requirement so the
+                                   % swing-up has headroom
+P.theta0Limit = deg2rad(150);      % rad, arm soft limit: past it the motor turns off (SafeStop),
+                                   % before the pendulum cable winds up
+
 %% Sensing and sampling
 P.Ts = 0.005;                      % s, controller sample time (requirement, docs/requirements.md);
                                    % the ESP32 runs both sensors and the motor at 5 ms, worst
