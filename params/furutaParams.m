@@ -36,6 +36,13 @@ P.Tc0 = 0.039;                     % N*m, running Coulomb friction (identified, 
 P.Ts0 = 0.19;                      % N*m, breakaway friction from rest (identified, one run per direction)
 P.stickBand = 0.01;                % rad/s, arm counts as stopped below this speed in the
                                    % stick-slip friction model (simulation setting)
+P.armBox = [0.105 0.030 0.012];    % m, arm drawn as a box in the Simscape plant: length,
+                                   % width, height (CAD: 70 mm in front of the motor axis,
+                                   % 35 mm behind it)
+P.armBoxOffset = 0.0175;           % m, box centre from the motor axis along the arm (CAD)
+P.armBoxMass = 0.05;               % kg, mass given to the arm box; it does not change the
+                                   % dynamics (the arm turns about a fixed vertical axis, only
+                                   % J0 matters)
 
 %% Pendulum (printed hub, rod and end disc with a coin inside it)
 P.Lp = 0.097;                      % m, full pendulum length, for drawing (measured)
