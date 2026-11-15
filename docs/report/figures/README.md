@@ -22,6 +22,7 @@ Screenshots and plots for the report, saved as the work is done. Name: `fpNN-wha
 | `fp43-arm-zero.png` | Poles and zeros from u to the arm angle (zero +11.26 next to the unstable pole +11.29: non-minimum phase, falling mode nearly invisible in theta0) and to the pendulum angle (zero at 0) | FP-43 | `analysis/controllabilityObservability.m` |
 | `fp45-controller-top-level.png` | `FurutaController.slx`: sensors and commands in; StateEstimate, Supervisor, the balance laws and the swing-up, SafetyGate; u and status out | FP-45 | `print -sFurutaController` |
 | `fp45-safety-gate.png` | Inside SafetyGate: voltage chosen by mode (0 V for Idle, SafeStop and any unknown mode), limited to ±uLimit, passed only while enabled, driving and inside the arm soft limit; the status bus | FP-45 | `print -sFurutaController/SafetyGate` |
+| `fp45-sim-harness.png` | `FurutaSimHarness.slx`: FurutaController and FurutaPlantAnalytic in closed loop, the Sensors subsystem (θ1 wrapped into SensorBus), the operator commands and the logged status | FP-45 | `print -sFurutaSimHarness` |
 | `fp58-wiring-diagram.png` | Wiring of the ESP32, MD10C, motor, MT6701, E-stop and XL4015 buck (PNG of `hardware/wiring-diagram.svg`) | FP-58 | SVG rendered at 1800 × 1360 |
 
 Regenerate a figure after the numbers behind it change (for example a new value in `params/furutaParams.m`).
