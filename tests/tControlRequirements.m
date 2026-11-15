@@ -31,7 +31,13 @@ classdef tControlRequirements < matlab.unittest.TestCase
         end
 
         function armExcursionInsideSoftLimit(testCase)
-            testCase.verifyLessThan(testCase.R.maxTheta0, deg2rad(150));
+            testCase.verifyLessThan(testCase.R.maxTheta0, testCase.P.theta0Limit);
+        end
+
+        function balancingVoltageInsideGate(testCase)
+            % The safety gate must never clip a voltage the requirements allow
+            testCase.verifyLessThan(testCase.R.maxVoltage, testCase.P.uLimit);
+            testCase.verifyLessThan(testCase.P.uLimit, testCase.P.Vmax);
         end
 
         function disturbanceInsideCaptureRegion(testCase)
