@@ -9,6 +9,7 @@ Screenshots and plots for the report, saved as the work is done. Name: `fpNN-wha
 | `fp36-plant-top-level.png` | `FurutaPlantAnalytic.slx` top level: voltage u in, the Plant subsystem, state x out | FP-36 | `print -sFurutaPlantAnalytic` |
 | `fp36-plant-subsystem.png` | Inside Plant: the MATLAB Function block calling `furutaDynamics` and the integrator that closes the loop | FP-36 | `print -sFurutaPlantAnalytic/Plant` |
 | `fp36-fall-from-2deg.png` | Simulation released 2° from upright with u = 0: the pendulum passes 90° after 0.4 s and swings about hanging; the arm stays still, held by breakaway friction | FP-36 | `Simulink.SimulationInput` with `x0` set, `exportgraphics` |
+| `fp41-pole-map.png` | Poles of the linear models: upright 0, +11.3, −11.9, −20.5 (one unstable); hanging 0, −0.41 ± 11.6j, −20.3 | FP-41 | `eig(furutaLinearModel(P, ...))`, `exportgraphics` |
 | `fp58-wiring-diagram.png` | Wiring of the ESP32, MD10C, motor, MT6701, E-stop and XL4015 buck (PNG of `hardware/wiring-diagram.svg`) | FP-58 | SVG rendered at 1800 × 1360 |
 
 Regenerate a figure after the numbers behind it change (for example a new value in `params/furutaParams.m`).
