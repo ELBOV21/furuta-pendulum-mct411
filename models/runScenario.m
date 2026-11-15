@@ -1,0 +1,109 @@
+function out = runScenario(scenario, opts)
+%runScenario Run one closed-loop scenario in the simulation harness and return the logs.
+%   out = runScenario(scenario) runs models/FurutaSimHarness.slx (the
+%   controller FurutaController driving a plant) and returns the logged
+%   signals. Scenarios:
+%     "hanging"      start hanging at rest, swing-up off: nothing should move
+%     "disturbance"  the standard disturbance of docs/requirements.md: start
+%                    balancing with the pendulum pushed R.disturbanceTheta1
+%                    (5 deg) off upright
+%     "swingUp"      start hanging at rest with the swing-up allowed
+%
+%   Name-value options:
+%     Law           ControlLaw used to balance (default ControlLaw.Lqr)
+%     Plant         "analytic" (default) or "simscape"
+%     StopTime      s, default per scenario (3, 5 and 10 s)
+%     x0            start state [theta0; theta1; dtheta0; dtheta1], instead
+%                   of the scenario's
+%     Quantisation  encoder counts on the angles (default true)
+%     Driver        supply limit and driver loss on the voltage (default true)
+%     StickSlip     arm breakaway and running friction (default true). Only
+%                   the analytic plant has it; the Simscape plant is viscous.
+%
+%   out has the controller signals at its sample time P.Ts (t, mode, xHat,
+%   u, uRequest, saturated, gateOpen), the plant state (tPlant, x) and the
+%   settings of the run (settings). Angles in rad, voltages in V.
+%
+%   Example: compare a law with and without the sensor and driver effects
+%     real  = runScenario("disturbance", Law=ControlLaw.PolePlacement);
+%     ideal = runScenario("disturbance", Law=ControlLaw.PolePlacement, ...
+%                         Quantisation=false, Driver=false, StickSlip=false);
+
+arguments
+    scenario (1,1) string {mustBeMember(scenario, ["hanging", "disturbance", "swingUp"])}
+    opts.Law (1,1) ControlLaw = ControlLaw.Lqr
+    opts.Plant (1,1) string {mustBeMember(opts.Plant, ["analytic", "simscape"])} = "analytic"
+    opts.StopTime (1,1) double {mustBePositive} = defaultStopTime(scenario)
+    opts.x0 (4,1) double = defaultStart(scenario)
+    opts.Quantisation (1,1) logical = true
+    opts.Driver (1,1) logical = true
+    opts.StickSlip (1,1) logical = true
+end
+
+harness = "FurutaSimHarness";
+plantModel = "FurutaPlantAnalytic";
+if opts.Plant == "simscape"
+    plantModel = "FurutaPlantSimscape";
+end
+load_system(harness);
+
+commands = struct(enable=true, swingUp=scenario == "swingUp", law=opts.Law, theta0Ref=0);
+effects = struct(quantisation=opts.Quantisation, driver=opts.Driver);
+
+in = Simulink.SimulationInput(harness);
+in = setBlockParameter(in, harness + "/Plant", "ModelName", plantModel);
+in = setVariable(in, "commands", commands, Workspace=harness);
+in = setVariable(in, "effects", effects, Workspace=harness);
+in = setVariable(in, "x0", opts.x0, Workspace=plantModel);
+if plantModel == "FurutaPlantAnalytic"
+    in = setVariable(in, "stickSlip", double(opts.StickSlip), Workspace=plantModel);
+end
+in = setModelParameter(in, StopTime=string(opts.StopTime));
+
+% Mechanics Explorer cannot animate a referenced Simscape model; that is expected here
+warningState = warning("off", "sm:sli:visualization:ModelRefNotSupported");
+restoreWarning = onCleanup(@() warning(warningState));
+result = sim(in);
+
+port = @(name) str2double(get_param(harness + "/" + name, "Port"));
+status = result.yout{port("status")}.Values;
+out.t = status.mode.Time;
+out.mode = squeeze(status.mode.Data);
+out.xHat = rows(status.xHat.Data, 4);
+out.uRequest = squeeze(status.uRequest.Data);
+out.saturated = squeeze(status.saturated.Data);
+out.gateOpen = squeeze(status.gateOpen.Data);
+u = result.yout{port("u")}.Values;
+out.u = interp1(u.Time, u.Data(:), out.t, "previous");
+x = result.yout{port("x")}.Values;
+out.tPlant = x.Time;
+out.x = rows(x.Data, 4);
+out.settings = struct(scenario=scenario, law=opts.Law, plant=opts.Plant, x0=opts.x0, ...
+    stopTime=opts.StopTime, quantisation=opts.Quantisation, driver=opts.Driver, ...
+    stickSlip=opts.StickSlip && opts.Plant == "analytic");
+end
+
+function T = defaultStopTime(scenario)
+T = 3;
+if scenario == "disturbance"
+    T = 5;
+elseif scenario == "swingUp"
+    T = 10;
+end
+end
+
+function x0 = defaultStart(scenario)
+x0 = [0; pi; 0; 0];
+if scenario == "disturbance"
+    R = controlRequirements();
+    x0 = [0; R.disturbanceTheta1; 0; 0];
+end
+end
+
+function d = rows(data, n)
+% Logged vectors arrive as n-by-1-by-T or T-by-n: return T-by-n.
+d = squeeze(data);
+if size(d, 2) ~= n
+    d = d.';
+end
+end
