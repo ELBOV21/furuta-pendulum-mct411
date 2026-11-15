@@ -6,6 +6,9 @@ Screenshots and plots for the report, saved as the work is done. Name: `fpNN-wha
 |---|---|---|---|
 | `fp61-arm-step-fit.png` | Six arm voltage steps on the rig (pendulum tied to the arm), measured against the fitted model: alpha 5.29e-3 kg·m², b0 5.9e-3 N·m·s/rad, 0.82° rms | FP-61 | Step-test fit script, data of 2026-11-01, `exportgraphics` |
 | `fp61-pendulum-mass-properties-model.png` | `analysis/PendulumMassProperties.slx` after a run: printed pendulum from the CAD plus the 8 g coin, Inertia Sensor readings m1 = 15 g, l1 = 61.2 mm, beta = 6.66e-5, J1 = 1.04e-5 | FP-61 | `print -sPendulumMassProperties` |
+| `fp36-plant-top-level.png` | `FurutaPlantAnalytic.slx` top level: voltage u in, the Plant subsystem, state x out | FP-36 | `print -sFurutaPlantAnalytic` |
+| `fp36-plant-subsystem.png` | Inside Plant: the MATLAB Function block calling `furutaDynamics` and the integrator that closes the loop | FP-36 | `print -sFurutaPlantAnalytic/Plant` |
+| `fp36-fall-from-2deg.png` | Simulation released 2° from upright with u = 0: the pendulum passes 90° after 0.4 s and swings about hanging; the arm stays still, held by breakaway friction | FP-36 | `Simulink.SimulationInput` with `x0` set, `exportgraphics` |
 | `fp58-wiring-diagram.png` | Wiring of the ESP32, MD10C, motor, MT6701, E-stop and XL4015 buck (PNG of `hardware/wiring-diagram.svg`) | FP-58 | SVG rendered at 1800 × 1360 |
 
 Regenerate a figure after the numbers behind it change (for example a new value in `params/furutaParams.m`).

@@ -23,12 +23,14 @@ arguments
     dq (2,1) double
     tauDrive0 (1,1) double
     P (1,1) struct
-    model (1,1) string {mustBeMember(model, ["stickslip", "viscous"])} = "stickslip"
+    model (1,:) char {mustBeMember(model, {'stickslip', 'viscous'})} = 'stickslip'
 end
+% model is a character vector, not a string: Simulink compiles this function
+% to C for the plant model, and code generation has no string arrays.
 
 tauF1 = -P.b1*dq(2);
 tauF0 = -P.b0*dq(1);
-if model == "stickslip"
+if strcmp(model, 'stickslip')
     if abs(dq(1)) >= P.stickBand
         tauF0 = tauF0 - P.Tc0*sign(dq(1));
     else
