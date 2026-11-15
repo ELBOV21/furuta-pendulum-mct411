@@ -85,6 +85,8 @@ classdef tFurutaController < matlab.unittest.TestCase
             in = Simulink.SimulationInput(h);
             in = setVariable(in, "x0", x0, Workspace="FurutaPlantAnalytic");
             in = setVariable(in, "commands", commands, Workspace=h);
+            % ideal sensors and driver: these tests are about the controller (FP-46 tests the effects)
+            in = setVariable(in, "effects", struct(quantisation=false, driver=false), Workspace=h);
             in = setModelParameter(in, StopTime=string(T));
             out = sim(in);
             port = @(name) str2double(get_param(h + "/" + name, "Port"));
