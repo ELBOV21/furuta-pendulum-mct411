@@ -32,6 +32,8 @@ P.b0 = 3.1e-3;                     % N*m*s/rad, motor + gearbox viscous friction
                                    % arm bearing to be added after the step test
 P.Tc0 = 0.039;                     % N*m, running Coulomb friction (identified, 0.037 CCW / 0.041 CW)
 P.Ts0 = 0.19;                      % N*m, breakaway friction from rest (identified, one run per direction)
+P.stickBand = 0.01;                % rad/s, arm counts as stopped below this speed in the
+                                   % stick-slip friction model (simulation setting)
 
 %% Pendulum (estimate: uniform rod; identify with the free-swing test)
 P.Lp = 0.25;                       % m, full pendulum length, for drawing (estimate)
