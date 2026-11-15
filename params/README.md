@@ -3,4 +3,5 @@
 Physical and controller parameters as plain-text `.m` files. This is the single source of numbers: models and scripts read from here and never hard-code a value.
 
 - `furutaParams.m` (ticket FP-35): returns a struct with every physical parameter, its unit and where the value came from (CAD, datasheet, identified).
+- `controlRequirements.m` (ticket FP-44): returns the performance targets every balancing controller is judged against. Reasoning in [docs/requirements.md](../docs/requirements.md).
 - Names follow [docs/conventions.md](../docs/conventions.md).

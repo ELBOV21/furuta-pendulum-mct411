@@ -1,0 +1,32 @@
+function R = controlRequirements()
+%controlRequirements Performance targets every balancing controller is judged against.
+%   R = controlRequirements() returns the requirements of FP-44 as a struct,
+%   in SI units (angles in rad). The reasoning behind each number is in
+%   docs/requirements.md. PID, pole placement and LQR (FP-47 to FP-49) are
+%   designed and tested against the same values.
+%
+%   Status: proposed 2026-11-14, from the open-loop analysis (FP-42, FP-43)
+%   and the rig limits. To be agreed by roles C and D; change the numbers
+%   here and in docs/requirements.md together.
+
+%% Standard disturbance: release from a tilt, at rest, arm at 0
+R.disturbanceTheta1 = deg2rad(5);      % rad, initial pendulum angle of the standard test
+
+%% Response to the standard disturbance
+R.maxTheta1 = deg2rad(8);              % rad, largest |theta1| after release
+R.settlingBand = deg2rad(1);           % rad, theta1 counts as settled inside +-this band
+R.settlingTime = 1.5;                  % s, time to stay inside the settling band
+R.maxOvershoot = 0.30;                 % fraction of the initial tilt that theta1 may cross past 0
+R.maxTheta0 = deg2rad(60);             % rad, largest |theta0| (cable +-180 deg, soft limit 150 deg)
+R.armReturnBand = deg2rad(5);          % rad, arm counts as returned inside +-this band
+R.armReturnTime = 4;                   % s, time for theta0 to return inside the band
+R.maxVoltage = 6;                      % V, largest |u| (half the 12.1 V supply)
+
+%% Steady state while balancing
+R.theta1Rms = deg2rad(0.5);            % rad, rms of theta1 once settled
+R.theta0Drift = deg2rad(5);            % rad, largest |theta0| once settled
+
+%% Capture region: where the supervisor hands over from swing-up to balancing
+R.captureTheta1 = deg2rad(20);         % rad, |theta1| below this
+R.captureDtheta1 = 3;                  % rad/s, and |dtheta1| below this (confirm with the LQR)
+end

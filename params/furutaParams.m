@@ -58,9 +58,9 @@ P.kU = P.Ng*P.Kt/P.Rm;             % N*m/V, voltage to torque (0.105)
 P.kB = P.Ng^2*P.Kt*P.Ke/P.Rm;      % N*m*s/rad, back-EMF damping (0.100)
 
 %% Sensing and sampling
-P.Ts = 0.01;                       % s, controller sample time used in the motor tests
-                                   % (the ESP32 runs both sensors and the motor at 5 ms;
-                                   % not yet tested with a controller running)
+P.Ts = 0.005;                      % s, controller sample time (requirement, docs/requirements.md);
+                                   % the ESP32 runs both sensors and the motor at 5 ms, worst
+                                   % gap 5.01 ms; not yet tested with a controller running
 P.countsArm = 4*11*P.Ng;           % counts/rev, 11 PPR Hall encoder, quadrature, after gearbox (2464, measured)
 P.encoderSignArm = -1;             % counts fall for CCW (positive theta0); identified
 P.dirPositive = 0;                 % driver Dir pin level that turns the arm CCW; identified
