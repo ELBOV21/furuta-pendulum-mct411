@@ -70,7 +70,7 @@ G = struct(K=designLqr(limitsFrom(c), P), uc=c(6), uSmooth=c(7))
 result = checkRequirements(runScenario("disturbance", Law=ControlLaw.Lqr, Gains=G, StopTime=6))
 %%
 %[text] ## Robustness
-%[text] The chosen gains against conditions the design did not assume: the pendulum friction 10 and 30 times the estimate (FP-42), the Simscape plant, an ideal rig without sensor and driver effects, and the corners of the capture region the supervisor hands over ($ |\\theta\_1| = 20^\\circ $, $ |\\dot\\theta\_1| = 3 $ rad/s).
+%[text] The chosen gains against conditions the design did not assume. The plant parameters move by their measured spread (`docs/report/tables/fp61-identified-parameters.csv`): the arm inertia by 2 standard deviations (±9 %), the arm friction $ b\_0 $ by its spread (±15 %); the pendulum bearing friction doubles (wear, dust). Then the Simscape plant, an ideal rig without sensor and driver effects, and the corners of the capture region the supervisor hands over ($ |\\theta\_1| = 20^\\circ $, $ |\\dot\\theta\_1| = 3 $ rad/s).
 robustness = runRobustness(G, P, R)
 %%
 %[text] ## Response to the standard disturbance
@@ -132,12 +132,19 @@ T = array2table(vertcat(rows{:}), VariableNames=["trial", "theta0Lim", "theta1Li
     "armReturn", "maxU", "theta1Rms", "theta0Settled", "passed"]);
 end
 function T = runRobustness(G, P, R)
-P10 = P; P10.b1 = 10*P.b1;
-P30 = P; P30.b1 = 30*P.b1;
+% plant variations from the measured spread (FP-61): J0 +-4.3 % (2 sd), b0 +-15 %
+heavyArm = P; heavyArm.J0 = 1.09*P.J0;
+lightArm = P; lightArm.J0 = 0.91*P.J0;
+moreArmFriction = P; moreArmFriction.b0 = 1.15*P.b0;
+lessArmFriction = P; lessArmFriction.b0 = 0.85*P.b0;
+wornBearing = P; wornBearing.b1 = 2*P.b1; wornBearing.Tc1 = 2*P.Tc1;
 cases = { ...
     "nominal",                 {}
-    "b1 x 10",                 {"PlantP", P10}
-    "b1 x 30",                 {"PlantP", P30}
+    "arm inertia +9 %",        {"PlantP", heavyArm}
+    "arm inertia -9 %",        {"PlantP", lightArm}
+    "arm friction +15 %",      {"PlantP", moreArmFriction}
+    "arm friction -15 %",      {"PlantP", lessArmFriction}
+    "pendulum friction x 2",   {"PlantP", wornBearing}
     "Simscape plant",          {"Plant", "simscape"}
     "ideal rig",               {"Quantisation", false, "Driver", false, "StickSlip", false}
     "capture +20 deg, +3 rad/s", {"x0", [0; R.captureTheta1; 0; R.captureDtheta1]}
