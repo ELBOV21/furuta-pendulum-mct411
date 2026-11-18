@@ -17,7 +17,13 @@ function tauF = frictionTorques(dq, tauDrive0, P, model)
 %     sticking, |dtheta0| <  stickBand:  holds up to the breakaway torque Ts0,
 %               -min(|tauDrive0|, Ts0)*sign(tauDrive0) - b0*dtheta0
 %   While it sticks, the motor's back-EMF damping brings any small leftover
-%   speed to zero. The pendulum joint has viscous friction only.
+%   speed to zero.
+%
+%   Pendulum joint: viscous -b1*dtheta1, plus in the stick-slip model the
+%   bearing's dry friction -Tc1*tanh(dtheta1/stickBand) (free-swing test,
+%   FP-61). The tanh makes the sign smooth across +-stickBand, so the solver
+%   does not chatter; below that speed it acts as strong damping and brings
+%   the pendulum to rest, as the measured swings do.
 
 arguments
     dq (2,1) double
@@ -36,6 +42,7 @@ if strcmp(model, 'stickslip')
     else
         tauF0 = tauF0 - min(abs(tauDrive0), P.Ts0)*sign(tauDrive0);
     end
+    tauF1 = tauF1 - P.Tc1*tanh(dq(2)/P.stickBand);
 end
 tauF = [tauF0; tauF1];
 end
