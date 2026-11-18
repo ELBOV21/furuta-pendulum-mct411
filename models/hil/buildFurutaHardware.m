@@ -1,0 +1,258 @@
+function buildFurutaHardware()
+%buildFurutaHardware Create models/hil/FurutaHardware.slx, the hardware harness (FP-71).
+%   The same FurutaController as the simulation harness, between the rig's
+%   IO: the C drivers of models/hil/src read the arm encoder (ESP32 pulse
+%   counter) and the MT6701, and the motor gets a PWM duty and a direction.
+%     Sensors     counts to radians: theta0 with the encoder sign, theta1
+%                 from the pendulum raw angle with "hanging at start" = pi,
+%                 wrapped to (-pi, pi] as the conventions require
+%     Commands    Enable, SwingUp, Law, Theta0Ref: constants to tune in
+%                 Monitor & Tune (Enable starts at 0)
+%     Actuator    volts to PWM duty and DIR pin, through the inverse of the
+%                 measured driver map; MotorEnable = 0 forces the output to 0
+%   Settings come from params/furutaParams.m and params/rigHardware.m; run
+%   this again after changing them. Start the rig with the pendulum hanging
+%   still: its zero is taken at the first sample.
+
+H = rigHardware();
+model = "FurutaHardware";
+folder = fileparts(mfilename("fullpath"));
+if bdIsLoaded(model), close_system(model, 0); end
+file = fullfile(folder, model + ".slx");
+if isfile(file), delete(file); end
+
+% the controller models are built into this harness, so they must use the
+% same board (toolchain); in the simulation harness they run on the PC as before
+for referenced = ["FurutaController", "PidController", "PolePlacementController", "LqrController", "SwingUpController"]
+    load_system(referenced);
+    if get_param(referenced, "HardwareBoard") ~= H.board
+        set_param(referenced, HardwareBoard=H.board);
+        save_system(referenced);
+    end
+end
+
+new_system(model);
+set_param(model, HardwareBoard=H.board);
+set_param(model, SolverType="Fixed-step", Solver="FixedStepDiscrete", FixedStep="Ts", ...
+    StopTime="inf", EnableMultiTasking="off", DataDictionary="FurutaInterface.sldd");
+set_param(model, ReturnWorkspaceOutputs="off");   % no "out" variable in External mode
+cs = getActiveConfigSet(model);
+for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
+    codertarget.data.setParameterValue(cs, char("HostBoardConnection." + connection + "_COMPort_select"), char(H.port));
+end
+ws = get_param(model, "ModelWorkspace");
+ws.DataSource = "MATLAB Code";
+ws.MATLABCode = sprintf(['P = furutaParams();    %% physical values, signs, driver map\n' ...
+    'H = rigHardware();     %% pins and build settings\n' ...
+    'io = H.io;             %% the numeric part, for the MATLAB Function blocks\n' ...
+    'Ts = P.Ts;             %% controller sample time\n']);
+ws.reload;
+load_system("arduinolib");
+set_param(0, CurrentSystem=model);   % hardware blocks check pins against the current system's board
+b = @(name) model + "/" + name;
+
+%% Sensors
+s = b("Sensors");
+add_block("simulink/Ports & Subsystems/Subsystem", s, Position=[40 80 200 160], BackgroundColor="gray");
+delete_line(s, "In1/1", "Out1/1");
+delete_block(s + "/In1");
+set_param(s + "/Out1", Name="sensors", Position=[760 93 790 107]);
+add_block("simulink/Sinks/Out1", s + "/failedReads", Position=[760 193 790 207]);
+add_block("simulink/Sinks/Out1", s + "/peakGapUs", Position=[760 243 790 257]);
+fcn(s + "/Drivers", [80 60 260 260], [
+    "function [armCounts, pendulumRaw, failedReads, peakGapUs] = drivers(io)"
+    "% Reads both sensors once per step: the arm encoder through the ESP32"
+    "% pulse counter, the MT6701 over I2C with a bounded wait. Counts failed"
+    "% reads and implausible jumps, and the longest gap between steps"
+    "% (an overrun shows as a gap above Ts). Outputs 0 in simulation on the PC."
+    "persistent lastRaw failed peak"
+    "if isempty(lastRaw)"
+    "    lastRaw = int32(-1);"
+    "    failed = int32(0);"
+    "    peak = int32(0);"
+    "end"
+    "armCounts = int32(0);"
+    "pendulumRaw = int32(0);"
+    "ok = int32(1);"
+    "readUs = int32(0);"
+    "gap = int32(0);"
+    "if coder.target('Rtw')"
+    "    src = coder.const(@feval, 'hilSourceFolder');   % found at code-generation time"
+    "    coder.updateBuildInfo('addSourceFiles', 'pcnt_encoder.c', src);"
+    "    coder.updateBuildInfo('addSourceFiles', 'mt6701_i2c.c', src);"
+    "    coder.updateBuildInfo('addIncludePaths', src);"
+    "    coder.cinclude('pcnt_encoder.h');"
+    "    coder.cinclude('mt6701_i2c.h');"
+    "    gap = coder.ceval('stepGapUs');"
+    "    armCounts = coder.ceval('pcntEncoderRead', int32(io.pcntUnit), int32(io.encoderPinA), int32(io.encoderPinB), int32(io.encoderGlitchNs));"
+    "    pendulumRaw = coder.ceval('mt6701Read', int32(io.sdaPin), int32(io.sclPin), int32(io.i2cHz), int32(io.i2cTimeoutMs), coder.wref(ok), coder.wref(readUs));"
+    "end"
+    "if ok == 0"
+    "    failed = failed + 1;"
+    "elseif lastRaw >= 0 && abs(mod(pendulumRaw - lastRaw + 8192, int32(16384)) - 8192) > io.glitchCounts"
+    "    failed = failed + 1;   % a jump no pendulum can make in one step"
+    "end"
+    "if ok ~= 0"
+    "    lastRaw = pendulumRaw;"
+    "end"
+    "peak = max(peak, gap);"
+    "failedReads = failed;"
+    "peakGapUs = peak;"
+    "end"], "io", "int32");
+fcn(s + "/ToRadians", [380 60 560 140], [
+    "function [theta0, theta1] = toRadians(armCounts, pendulumRaw, P)"
+    "% The pendulum hangs still when the board starts: that first reading is"
+    "% theta1 = pi (countsToAngles)."
+    "persistent hanging"
+    "if isempty(hanging)"
+    "    hanging = double(pendulumRaw);"
+    "end"
+    "[theta0, theta1] = countsToAngles(armCounts, pendulumRaw, hanging, P);"
+    "end"], "P");
+add_block("simulink/Signal Routing/Bus Creator", s + "/Pack", Position=[640 60 645 140], Inputs="2", ...
+    OutDataTypeStr="Bus: SensorBus", NonVirtualBus="on");
+add_line(s, "Drivers/1", "ToRadians/1", autorouting="smart");
+add_line(s, "Drivers/2", "ToRadians/2", autorouting="smart");
+set_param(add_line(s, "ToRadians/1", "Pack/1", autorouting="smart"), Name="theta0");
+set_param(add_line(s, "ToRadians/2", "Pack/2", autorouting="smart"), Name="theta1");
+add_line(s, "Pack/1", "sensors/1", autorouting="smart");
+set_param(add_line(s, "Drivers/3", "failedReads/1", autorouting="smart"), Name="failedReads");
+set_param(add_line(s, "Drivers/4", "peakGapUs/1", autorouting="smart"), Name="peakGapUs");
+
+%% Commands
+c = b("Commands");
+add_block("simulink/Ports & Subsystems/Subsystem", c, Position=[40 220 200 300], BackgroundColor="gray");
+delete_line(c, "In1/1", "Out1/1");
+delete_block(c + "/In1");
+set_param(c + "/Out1", Name="commands", Position=[480 113 510 127]);
+values = ["Enable", "false", "boolean"; "SwingUp", "false", "boolean"; ...
+    "Law", "ControlLaw.Lqr", "Enum: ControlLaw"; "Theta0Ref", "0", "double"];
+signal = ["enable", "swingUp", "law", "theta0Ref"];
+add_block("simulink/Signal Routing/Bus Creator", c + "/Pack", Position=[360 40 365 200], Inputs="4", ...
+    OutDataTypeStr="Bus: CommandBus", NonVirtualBus="on");
+for k = 1:4
+    add_block("simulink/Sources/Constant", c + "/" + values(k, 1), Position=[60 30 + 45*k 180 55 + 45*k], ...
+        Value=values(k, 2), OutDataTypeStr=values(k, 3), SampleTime="Ts");
+    set_param(add_line(c, values(k, 1) + "/1", "Pack/" + k, autorouting="smart"), Name=signal(k));
+end
+add_line(c, "Pack/1", "commands/1", autorouting="smart");
+
+%% Controller: the same model the simulation harness runs
+add_block("simulink/Ports & Subsystems/Model", b("Controller"), ModelName="FurutaController", ...
+    Position=[300 80 480 220]);
+
+%% Actuator
+a = b("Actuator");
+add_block("simulink/Ports & Subsystems/Subsystem", a, Position=[580 90 740 150], BackgroundColor="gray");
+delete_line(a, "In1/1", "Out1/1");
+set_param(a + "/In1", Name="u", Position=[30 63 60 77]);
+delete_block(a + "/Out1");
+add_block("simulink/Sources/Constant", a + "/MotorEnable", Position=[40 120 120 140], Value="0", ...
+    SampleTime="Ts");
+fcn(a + "/VoltsToPwm", [180 50 360 150], [
+    "function [pwmByte, dirPin] = toPwm(u, motorEnable, P)"
+    "% Inverse driver map; MotorEnable = 0 forces the output to 0 (voltsToPwm)."
+    "[pwmByte, dirPin] = voltsToPwm(u, motorEnable, P);"
+    "end"], "P", "uint8");
+add_line(a, "u/1", "VoltsToPwm/1", autorouting="smart");
+add_line(a, "MotorEnable/1", "VoltsToPwm/2", autorouting="smart");
+add_block("arduinolib/PWM", a + "/PWM_to_MD10C", Position=[460 50 540 90]);
+setPin(a + "/PWM_to_MD10C", H.io.pwmPin);
+setPwmFrequency(a + "/PWM_to_MD10C", H.io.pwmFrequency);
+add_block("arduinolib/Digital Output", a + "/DIR_to_MD10C", Position=[460 120 540 160]);
+setPin(a + "/DIR_to_MD10C", H.io.dirPin);
+set_param(add_line(a, "VoltsToPwm/1", "PWM_to_MD10C/1", autorouting="smart"), Name="pwmByte");
+set_param(add_line(a, "VoltsToPwm/2", "DIR_to_MD10C/1", autorouting="smart"), Name="dirPin");
+
+%% Wiring and logging
+set_param(add_line(model, "Sensors/1", "Controller/1", autorouting="smart"), Name="sensors");
+set_param(add_line(model, "Commands/1", "Controller/2", autorouting="smart"), Name="commands");
+set_param(add_line(model, "Controller/1", "Actuator/1", autorouting="smart"), Name="u");
+logLine(model, "Controller", 1, "u");
+logLine(model, "Controller", 2, "status");
+logLine(model, "Sensors", 1, "sensors");
+
+%% Health and angles on Displays, slowed to statsTs for the serial link
+add_block("simulink/Signal Routing/Bus Selector", b("Angles"), Position=[300 300 305 340], OutputSignals="theta0,theta1");
+add_line(model, "Sensors/1", "Angles/1", autorouting="smart");
+add_block("simulink/Signal Routing/Bus Selector", b("Mode"), Position=[580 230 585 250], OutputSignals="mode");
+add_line(model, "Controller/2", "Mode/1", autorouting="smart");
+show = {"Angles/1", "theta0_deg", "180/pi"; "Angles/2", "theta1_deg", "180/pi"; ...
+    "Sensors/2", "failedReads", ""; "Sensors/3", "peakGapUs", ""; "Mode/1", "mode", ""};
+for k = 1:size(show, 1)
+    y = 300 + 60*(k - 1);
+    hold = b(show{k, 2} + "Hold");
+    add_block("simulink/Discrete/Zero-Order Hold", hold, SampleTime="io.statsTs", Position=[700 y 730 y + 30]);
+    source = show{k, 1};
+    if show{k, 3} ~= ""
+        gain = b(show{k, 2} + "Gain");
+        add_block("simulink/Math Operations/Gain", gain, Gain=show{k, 3}, Position=[620 y 660 y + 30]);
+        add_line(model, source, show{k, 2} + "Gain/1", autorouting="smart");
+        source = show{k, 2} + "Gain/1";
+    end
+    add_line(model, source, show{k, 2} + "Hold/1", autorouting="smart");
+    add_block("simulink/Sinks/Display", b(show{k, 2}), Position=[780 y 880 y + 30]);
+    add_line(model, show{k, 2} + "Hold/1", show{k, 2} + "/1", autorouting="smart");
+end
+
+note = Simulink.Annotation(model + "/about");
+note.Text = sprintf(['FurutaHardware: hardware harness of the Furuta pendulum (owner: role A, FP-71)\n' ...
+    'FurutaController (the same model as in FurutaSimHarness) between the rig''s IO: encoder and MT6701 drivers in models/hil/src.\n' ...
+    'Start with the pendulum hanging still (its zero is taken at the first sample) and the arm in the middle of its travel.\n' ...
+    'Actuator/MotorEnable = 0 forces the motor output to 0; Commands/Enable = 0 keeps the controller Idle. Tune both in Monitor & Tune.\n' ...
+    'Built by models/hil/buildFurutaHardware.m from params/furutaParams.m and params/rigHardware.m.']);
+note.Position = [20 -110 760 -30];
+note.HorizontalAlignment = "left";
+save_system(model, file);
+fprintf("Saved %s\n", file);
+end
+
+function fcn(path, position, lines, parameters, outputType, nonTunable)
+arguments
+    path
+    position
+    lines
+    parameters (1,:) string = string.empty
+    outputType (1,1) string = ""
+    nonTunable (1,:) string = string.empty
+end
+add_block("simulink/User-Defined Functions/MATLAB Function", path, Position=position);
+chart = find(sfroot, "-isa", "Stateflow.EMChart", "Path", char(path));
+chart.Script = join(lines, newline);
+for p = parameters
+    d = find(chart, "-isa", "Stateflow.Data", "Name", p);
+    d.Scope = "Parameter";
+    if any(p == nonTunable)
+        d.Tunable = false;
+    end
+end
+if outputType ~= ""
+    outputs = find(chart, "-isa", "Stateflow.Data", "Scope", "Output");
+    for k = 1:numel(outputs)
+        outputs(k).DataType = outputType;
+    end
+end
+end
+
+function logLine(model, block, port, name)
+handles = get_param(model + "/" + block, "PortHandles");
+set_param(handles.Outport(port), DataLogging="on", DataLoggingNameMode="Custom", DataLoggingName=name);
+end
+
+function setPin(blockPath, pin)
+parameters = string(fieldnames(get_param(blockPath, "DialogParameters")));
+pinParameter = parameters(contains(lower(parameters), "pin"));
+set_param(blockPath, pinParameter(1), string(pin));
+end
+
+function setPwmFrequency(blockPath, frequency)
+try
+    options = get_param(blockPath, "ObjectParameters").frequencyType.Enum;
+    custom = options(~contains(lower(string(options)), "default"));
+    if ~isempty(custom)
+        set_param(blockPath, frequencyType=custom{1}, desiredFrequency=string(frequency));
+    end
+catch err
+    warning("buildFurutaHardware:pwm", "PWM frequency left at its default: %s", err.message);
+end
+end
