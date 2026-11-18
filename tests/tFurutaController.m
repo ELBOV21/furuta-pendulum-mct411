@@ -85,6 +85,9 @@ classdef tFurutaController < matlab.unittest.TestCase
             in = Simulink.SimulationInput(h);
             in = setVariable(in, "x0", x0, Workspace="FurutaPlantAnalytic");
             in = setVariable(in, "commands", commands, Workspace=h);
+            % a balance law that does nothing, so the pendulum falls and every
+            % mode is reached whatever the designed gains (tLqr tests the LQR)
+            in = setVariable(in, "G", struct(K=[0 0 0 0], uc=0, uSmooth=0.2), Workspace="LqrController");
             % ideal sensors and driver: these tests are about the controller (FP-46 tests the effects)
             in = setVariable(in, "effects", struct(quantisation=false, driver=false), Workspace=h);
             in = setModelParameter(in, StopTime=string(T));

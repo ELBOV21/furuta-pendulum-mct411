@@ -23,6 +23,10 @@ function out = runScenario(scenario, opts)
 %                   G in its model workspace for this run (default: the law
 %                   model's own, from params/). Lets a design script try
 %                   gains without editing the model.
+%     CaptureRegion [theta1 (rad), dtheta1 (rad/s)] where the supervisor
+%                   hands over to the balance law, instead of the one in
+%                   controlRequirements. Lets a study find what a law can
+%                   catch without the supervisor giving up first (FP-65).
 %     PlantP        parameter struct for the plant only (default: the plant's
 %                   own furutaParams()). The controller keeps its own, so the
 %                   plant can differ from the model the law was designed on,
@@ -48,6 +52,7 @@ arguments
     opts.StickSlip (1,1) logical = true
     opts.Gains struct = struct([])
     opts.PlantP struct = struct([])
+    opts.CaptureRegion double = []
 end
 
 harness = "FurutaSimHarness";
@@ -73,6 +78,12 @@ if ~isempty(opts.PlantP)
 end
 if ~isempty(opts.Gains)
     in = setVariable(in, "G", opts.Gains, Workspace=string(opts.Law) + "Controller");
+end
+if ~isempty(opts.CaptureRegion)
+    R = controlRequirements();
+    R.captureTheta1 = opts.CaptureRegion(1);
+    R.captureDtheta1 = opts.CaptureRegion(2);
+    in = setVariable(in, "R", R, Workspace="FurutaController");
 end
 in = setModelParameter(in, StopTime=string(opts.StopTime));
 

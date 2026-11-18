@@ -4,4 +4,5 @@ Physical and controller parameters as plain-text `.m` files. This is the single 
 
 - `furutaParams.m` (ticket FP-35): returns a struct with every physical parameter, its unit and where the value came from (CAD, datasheet, identified).
 - `controlRequirements.m` (ticket FP-44): returns the performance targets every balancing controller is judged against. Reasoning in [docs/requirements.md](../docs/requirements.md).
+- `lqrGains.m` (ticket FP-49): the LQR gain K, the friction compensation `uc` and its smoothing `uSmooth`. Written by `analysis/lqrDesign.m`; do not edit by hand.
 - Names follow [docs/conventions.md](../docs/conventions.md).
