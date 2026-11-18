@@ -10,8 +10,8 @@ The course spec (sections 4.3 and 4.7) names the metrics but gives no values, so
 
 | Fact | Value | Source |
 |---|---|---|
-| Unstable upright pole | +11.3 1/s: a lean grows by e every 89 ms, doubles every 61 ms | `analysis/stabilityAnalysis.m` |
-| Zero of the arm | +11.26 1/s: the arm is non-minimum phase, so arm position control must be slow | `analysis/controllabilityObservability.m` |
+| Unstable upright pole | +11.2 1/s: a lean grows by e every 90 ms, doubles every 62 ms | `analysis/stabilityAnalysis.m` |
+| Zero of the arm | +11.15 1/s: the arm is non-minimum phase, so arm position control must be slow | `analysis/controllabilityObservability.m` |
 | Supply | 12.1 V at the motor at duty 1 | `P.Vmax` |
 | Arm travel | the cable allows ±180°; the rig software trips at ±150° | rig test, `hardware/wiring.md` |
 | ESP32 loop | 5 ms with both sensors and the motor, worst gap 5.01 ms | rig test R3 |
@@ -25,10 +25,10 @@ The course spec (sections 4.3 and 4.7) names the metrics but gives no values, so
 | Sample time `Ts` | **5 ms** | 18 samples per e-folding time of the falling mode (rule of thumb: at least 10). The ESP32 already holds 5 ms |
 | Standard disturbance | release from **θ1 = 5°**, at rest, arm at 0 | Repeatable in simulation and on the rig (hold the pendulum against a 5° gauge and let go), and well inside the linear range |
 | Largest \|θ1\| after release | **≤ 8°** | 5° start plus margin for the arm moving the wrong way first |
-| θ1 settling time (into ±1°) | **≤ 1.5 s** | Closed-loop poles a few times faster than the 89 ms falling mode |
+| θ1 settling time (into ±1°) | **≤ 1.5 s** | Closed-loop poles a few times faster than the 90 ms falling mode |
 | θ1 overshoot past 0 | **≤ 30 %** of the initial tilt | |
 | Largest \|θ0\| | **≤ 60°** | Far from the 150° trip and the cable limit |
-| Arm return (into ±5°) | **≤ 4 s** | Slow on purpose: the arm zero at +11.26 1/s limits how fast the arm can be positioned |
+| Arm return (into ±5°) | **≤ 4 s** | Slow on purpose: the arm zero at +11.15 1/s limits how fast the arm can be positioned |
 | Largest \|u\| | **≤ 6 V** | Half the supply: headroom for model error and bigger disturbances |
 | θ1 while balancing | **≤ 0.5° rms** | Above the sensor resolution, allows small friction limit cycles |
 | θ0 drift while balancing | **≤ 5°** | |
@@ -42,5 +42,5 @@ The course spec (sections 4.3 and 4.7) names the metrics but gives no values, so
 
 ## Open points
 
-- The pendulum friction `b1` is still an estimate. With 30 times the estimate the unstable pole drops to 4.9 1/s (FP-42). Each controller must meet the requirements over that range until `b1` is measured.
+- The pendulum friction was measured on 2026-11-18 (free swings with the new 609ZZ bearing, FP-61): `b1` = 6.4e-5 N·m·s/rad, 1.3 times the old estimate, plus a dry friction `Tc1` = 4.5e-5 N·m. The earlier worry about 30 times the estimate (unstable pole down to 4.1 1/s) no longer applies; the dry friction is in the analytic plant's stick-slip model, so the harness tests include it.
 - The capture region is a first guess until the LQR exists.

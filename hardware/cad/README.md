@@ -13,7 +13,7 @@ Full assembly, 12 parts, 426 solid bodies (most of them inside the vendor models
 | `Dong co JGB37-3530` | Gear motor (library model of the JGB37 family; the rig uses the JGB37-520) | Ø37 mm gearbox, hangs under the cover, shaft up |
 | `MOTOR COUPLER CONNECTOR` | Shaft coupler, motor to arm | Ø12 × 20 mm |
 | `Arm` | Printed arm with Ø30 mm hub on the motor shaft | Reaches 70 mm from the motor axis (35 mm behind it). Holds the bearing at 62 to 70 mm |
-| `608 2RS` | Pendulum bearing, 8 × 22 × 7 mm, rubber seals on both sides | Its axis is radial: it meets the motor axis |
+| `608 2RS` | Pendulum bearing, 8 × 22 × 7 mm, rubber seals on both sides. **Replaced by a 609ZZ (9 × 24 × 7 mm, metal shields) on 2026-11-18; the CAD still shows the 608.** Its friction was measured after the change (`analysis/pendulumFreeSwing.m`) | Its axis is radial: it meets the motor axis |
 | `Pendulum222222` | Printed pendulum, one body: Ø8 mm shaft, Ø18 mm hub, rod, Ø32 mm end disc | 6 mm plate, 72 to 78 mm from the motor axis. 9 mm above the joint axis, 90 mm below it. The coin is not modelled |
 | `DT-Y6593 AITRIP ESP32 38P DEVELOPMENT BOARD`, `ESP32-WROOM-32` | ESP32 board (vendor models) | Inside the base |
 | `Cytron` | MD10C motor driver (vendor model) | Inside the base; some bodies of the vendor model reach outside it |

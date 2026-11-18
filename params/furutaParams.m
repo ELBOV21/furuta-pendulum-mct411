@@ -47,12 +47,16 @@ P.armBoxMass = 0.05;               % kg, mass given to the arm box; it does not 
 %% Pendulum (printed hub, rod and end disc with a coin inside it)
 P.Lp = 0.097;                      % m, full pendulum length, for drawing (measured)
 P.m1 = 0.015;                      % kg, printed part 7 g + coin 8 g (measured)
-P.l1 = 0.0612;                     % m, joint to centre of mass (CAD: printed part scaled to 7 g
-                                   % plus the 8 g, 25 mm coin at the disc centre, 74 mm out)
-P.J1 = 1.04e-5;                    % kg*m^2, about the centre of mass (CAD, same model; uniform
-                                   % plastic density assumed, check with a free swing)
-P.b1 = 5.0e-5;                     % N*m*s/rad, pendulum bearing (estimate; identify after the
-                                   % bearing is replaced)
+P.l1 = 0.061;                      % m, joint to centre of mass (CAD gives 61.2 mm with uniform
+                                   % plastic density; 61 mm agreed 2026-11-18)
+P.J1 = 1.07e-5;                    % kg*m^2, about the centre of mass (identified: free swing,
+                                   % 609ZZ bearing, 3 runs from 30 deg, about +-10 %; CAD 1.04e-5).
+                                   % beta = J1 + m1*l1^2 is the measured value, +-1.6 %
+P.b1 = 6.4e-5;                     % N*m*s/rad, pendulum bearing viscous friction (identified,
+                                   % same runs, +-3 %)
+P.Tc1 = 4.5e-5;                    % N*m, pendulum bearing dry friction (identified, same runs,
+                                   % +-8 %); in the stick-slip friction model only
+                                   % (analysis/pendulumFreeSwing.m, data/2026-11-18_none_freeswing_run6-8)
 
 P.g = 9.81;                        % m/s^2
 

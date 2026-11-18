@@ -63,10 +63,21 @@ classdef tMotorModel < matlab.unittest.TestCase
         function frictionWhileMoving(testCase)
             P = testCase.P;
             dq = [-2; 3];
+            % stick-slip model: the pendulum bearing adds its dry friction (FP-61)
             tauF = frictionTorques(dq, 0, P);
-            testCase.verifyEqual(tauF, [P.Tc0 + 2*P.b0; -3*P.b1], AbsTol=1e-12);
+            testCase.verifyEqual(tauF, [P.Tc0 + 2*P.b0; -3*P.b1 - P.Tc1*tanh(3/P.stickBand)], AbsTol=1e-12);
+            % viscous model (linear design): no dry friction on either joint
             tauF = frictionTorques(dq, 0, P, "viscous");
             testCase.verifyEqual(tauF, [2*P.b0; -3*P.b1], AbsTol=1e-12);
+        end
+
+        function pendulumDryFrictionIsSmoothAtRest(testCase)
+            % the smoothed sign gives no torque at rest and the full Tc1 once moving
+            P = testCase.P;
+            tauF = frictionTorques([0; 0], 0, P);
+            testCase.verifyEqual(tauF(2), 0, AbsTol=1e-15);
+            tauF = frictionTorques([0; -10*P.stickBand], 0, P);
+            testCase.verifyEqual(tauF(2), P.Tc1 + 10*P.stickBand*P.b1, RelTol=1e-6);
         end
 
         function deadZoneMatchesRamp(testCase)

@@ -1,0 +1,5 @@
+quantity,value,spreadPercent,unit,method,dataFiles
+beta,6.64895755998108e-05,1.59779066366346,kg*m^2,"period of each cycle, exact large-swing formula","data/2026-11-18_none_freeswing_run6.mat, run7, run8"
+J1,1.06745755998108e-05,9.95228542165243,kg*m^2,"beta - m1*l1^2","data/2026-11-18_none_freeswing_run6.mat, run7, run8"
+Tc1,4.46226134423959e-05,7.92967002216811,N*m,"simulated decay matched to the measured turning points","data/2026-11-18_none_freeswing_run6.mat, run7, run8"
+b1,6.35687702689922e-05,3.10698406612758,N*m*s/rad,"simulated decay matched to the measured turning points","data/2026-11-18_none_freeswing_run6.mat, run7, run8"
