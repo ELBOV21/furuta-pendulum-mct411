@@ -19,6 +19,18 @@ function out = runScenario(scenario, opts)
 %     Driver        supply limit and driver loss on the voltage (default true)
 %     StickSlip     arm breakaway and running friction (default true). Only
 %                   the analytic plant has it; the Simscape plant is viscous.
+%     Gains         struct of gains for the selected law, set as the variable
+%                   G in its model workspace for this run (default: the law
+%                   model's own, from params/). Lets a design script try
+%                   gains without editing the model.
+%     CaptureRegion [theta1 (rad), dtheta1 (rad/s)] where the supervisor
+%                   hands over to the balance law, instead of the one in
+%                   controlRequirements. Lets a study find what a law can
+%                   catch without the supervisor giving up first (FP-65).
+%     PlantP        parameter struct for the plant only (default: the plant's
+%                   own furutaParams()). The controller keeps its own, so the
+%                   plant can differ from the model the law was designed on,
+%                   for example 30 times the pendulum friction.
 %
 %   out has the controller signals at its sample time P.Ts (t, mode, xHat,
 %   u, uRequest, saturated, gateOpen), the plant state (tPlant, x) and the
@@ -38,6 +50,9 @@ arguments
     opts.Quantisation (1,1) logical = true
     opts.Driver (1,1) logical = true
     opts.StickSlip (1,1) logical = true
+    opts.Gains struct = struct([])
+    opts.PlantP struct = struct([])
+    opts.CaptureRegion double = []
 end
 
 harness = "FurutaSimHarness";
@@ -57,6 +72,18 @@ in = setVariable(in, "effects", effects, Workspace=harness);
 in = setVariable(in, "x0", opts.x0, Workspace=plantModel);
 if plantModel == "FurutaPlantAnalytic"
     in = setVariable(in, "stickSlip", double(opts.StickSlip), Workspace=plantModel);
+end
+if ~isempty(opts.PlantP)
+    in = setVariable(in, "P", opts.PlantP, Workspace=plantModel);
+end
+if ~isempty(opts.Gains)
+    in = setVariable(in, "G", opts.Gains, Workspace=string(opts.Law) + "Controller");
+end
+if ~isempty(opts.CaptureRegion)
+    R = controlRequirements();
+    R.captureTheta1 = opts.CaptureRegion(1);
+    R.captureDtheta1 = opts.CaptureRegion(2);
+    in = setVariable(in, "R", R, Workspace="FurutaController");
 end
 in = setModelParameter(in, StopTime=string(opts.StopTime));
 
@@ -80,7 +107,7 @@ out.tPlant = x.Time;
 out.x = rows(x.Data, 4);
 out.settings = struct(scenario=scenario, law=opts.Law, plant=opts.Plant, x0=opts.x0, ...
     stopTime=opts.StopTime, quantisation=opts.Quantisation, driver=opts.Driver, ...
-    stickSlip=opts.StickSlip && opts.Plant == "analytic");
+    stickSlip=opts.StickSlip && opts.Plant == "analytic", gains=opts.Gains);
 end
 
 function T = defaultStopTime(scenario)
