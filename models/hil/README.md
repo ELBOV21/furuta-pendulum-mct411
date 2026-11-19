@@ -19,3 +19,17 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 2. In MATLAB, once per session: `setenv("NoDefaultCurrentDirectoryInExePath", "")` and `Simulink.fileGenControl("set", CacheFolder=rigHardware().buildFolder, CodeGenFolder=rigHardware().buildFolder, createDir=true)`. The build fails without the first on this PC, and the build folder must not contain spaces.
 3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. The first build takes a few minutes.
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
+
+## First run (2026-11-20, FP-71)
+
+Monitor & Tune on COM3, motor output forced to zero (MotorEnable = 0, 12 V off). Data: `data/2026-11-20_lqr_motoroff_run1.mat`; numbers and figure from `analysis/hardwareSignCheck.m`.
+
+| Check | Result |
+|---|---|
+| Link | Connected after the port was set as "Manually Select, COM3" (with "Manually Specify, 3" External mode read the 3 as the symbols file name). 842 s without a drop |
+| Sensors | 0 failed reads in 842 s |
+| Arm sign | Turned CCW by hand: θ0 0 → +18.4° (as `encoderSignArm` says) |
+| Pendulum sign | Held near upright and leaned toward the CCW arm-tip motion: θ1 positive (`encoderSignPendulum` = +1, now checked) |
+| Supervisor | Idle when hanging, Stabilize near upright with Enable = 1 (34 s in total), gate open |
+| Controller sign | In Stabilize the LQR voltage follows the lean: correlation +0.90, the same sign in 98 % (θ1 > 3°) and 92 % (θ1 < −3°) of the samples, slope 55 V/rad against −K2 = 46 V/rad |
+| Timing | Longest step gap 6.38 ms against Ts = 5 ms: once at start (I2C set-up) and twice later. The model records only the worst gap; FP-72 should count the overruns before the loop is closed on the motor |

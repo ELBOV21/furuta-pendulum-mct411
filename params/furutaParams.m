@@ -84,7 +84,7 @@ P.encoderSignArm = -1;             % counts fall for CCW (positive theta0); iden
 P.dirPositive = 0;                 % driver Dir pin level that turns the arm CCW; identified
                                    % 2026-10-31 (motor leads reversed since the motor tests)
 P.countsPendulum = 2^14;           % counts/rev, MT6701 magnetic angle sensor, 14-bit angle over I2C
-P.encoderSignPendulum = 1;         % +1 if the MT6701 counts rise when theta1 rises; NOT YET CHECKED
-                                   % against the conventions (push test in docs/conventions.md, FP-71)
+P.encoderSignPendulum = 1;         % +1: the MT6701 counts rise when theta1 rises; checked on the rig
+                                   % 2026-11-20 with the push test of docs/conventions.md (FP-71)
 P.velocityCutoff = 15;             % Hz, low-pass on the velocity estimate (design choice)
 end
