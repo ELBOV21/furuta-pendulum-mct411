@@ -33,5 +33,7 @@ H.io.i2cTimeoutMs = 2;             % ms, longest wait for one read
 H.io.glitchCounts = 2000;          % counts in one sample: 44 deg in 5 ms is not physical
 
 % Health displays
+H.io.overrunGapUs = 5500;         % us, a step that starts later than this after the previous
+                                   % one counts as an overrun (Ts = 5 ms plus 10 %)
 H.io.statsTs = 0.1;                % s, update rate of the counters and displays
 end
