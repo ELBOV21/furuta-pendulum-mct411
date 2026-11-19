@@ -36,10 +36,20 @@ set_param(model, HardwareBoard=H.board);
 set_param(model, SolverType="Fixed-step", Solver="FixedStepDiscrete", FixedStep="Ts", ...
     StopTime="inf", EnableMultiTasking="off", DataDictionary="FurutaInterface.sldd");
 set_param(model, ReturnWorkspaceOutputs="off");   % no "out" variable in External mode
+% The COM port as a dropdown choice ("Manually Select", e.g. COM3). With
+% "Manually Specify" and a bare number the External mode connection read the
+% "3" as the name of the symbols file and failed (FP-71, 2026-11-19).
 cs = getActiveConfigSet(model);
+target = get_param(cs, "CoderTargetData");
 for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
-    codertarget.data.setParameterValue(cs, char("HostBoardConnection." + connection + "_COMPort_select"), char(H.port));
+    for source = connection + ["_port_source", "_port_source1"]
+        if isfield(target.HostBoardConnection, source)
+            target.HostBoardConnection.(source) = 'Manually Select';
+        end
+    end
+    target.HostBoardConnection.(connection + "_COMPort_select") = char(H.port);
 end
+set_param(cs, "CoderTargetData", target);
 ws = get_param(model, "ModelWorkspace");
 ws.DataSource = "MATLAB Code";
 ws.MATLABCode = sprintf(['P = furutaParams();    %% physical values, signs, driver map\n' ...
