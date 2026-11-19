@@ -4,6 +4,8 @@ Experiment logs. File name: `YYYY-MM-DD_<controller>_<test>_runN.mat`. Each file
 
 Keep files small. Do not commit raw video.
 
+Runs of the hardware harness are saved with `saveHardwareRun` and read back with `loadHardwareRun`, which gives the same fields as a simulation run (`runScenario`); the `run` struct is described in `models/hil/saveHardwareRun.m`. The older tests below have their own structs.
+
 | Files | Test | Used by |
 |---|---|---|
 | `2026-11-18_none_freeswing_run2.mat` to `run8.mat` | Pendulum free swings with the 609ZZ bearing, motor off, MT6701 at 200 Hz (`swing` struct: raw counts, angle, notes, git commit). Runs 6 to 8 from about 30° give the parameters; runs 2 to 5 are large swings | `analysis/pendulumFreeSwing.m` (FP-61) |

@@ -8,7 +8,8 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 | `buildFurutaHardware.m` | Builds `FurutaHardware.slx` from `params/furutaParams.m` and `params/rigHardware.m`. Run it again after changing them. It also sets the controller models to the ESP32 board: every model in a model-reference hierarchy built for a target must use the same toolchain (in the simulation harness they still run on the PC) |
 | `countsToAngles.m` | Encoder counts and the MT6701 raw angle to θ0 and θ1 (rad), with the pendulum zero taken from the hanging reading |
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
-| `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (`run` struct: angles, estimated state, voltages, mode, step gaps, health counters, gains, note, git commit) |
+| `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (simulation runs made since are skipped). The law comes from Commands/Law, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
+| `loadHardwareRun.m` | Loads a saved run with the fields of `runScenario`, so `checkRequirements` and the plots work on rig runs unchanged. `Window=[from to]` keeps part of a run |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
 | `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer). Proven in the rig tests R1 to R4 |
 
@@ -20,7 +21,7 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 2. In MATLAB, once per session: `setenv("NoDefaultCurrentDirectoryInExePath", "")` and `Simulink.fileGenControl("set", CacheFolder=rigHardware().buildFolder, CodeGenFolder=rigHardware().buildFolder, createDir=true)`. The build fails without the first on this PC, and the build folder must not contain spaces.
 3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. The first build takes a few minutes.
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
-5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")` (add `Law="none"` if the controller stayed Idle). It prints the failed reads, overruns and longest step.
+5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")`. It prints the failed reads, overruns and longest step. Later: `out = loadHardwareRun("<file name>")`, then for example `checkRequirements(out)`.
 
 ## First run (2026-11-20, FP-71)
 
