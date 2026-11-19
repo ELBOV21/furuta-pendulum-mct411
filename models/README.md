@@ -10,7 +10,7 @@ Simulink and Stateflow models. One small file per subsystem, connected by model 
 | `plant/` | Analytic nonlinear plant and the Simscape Multibody plant |
 | `controllers/` | PID, pole placement, LQR and swing-up laws |
 | `supervisor/` | Top controller model `FurutaController.slx`, its buses (`FurutaInterface.sldd`), the mode enumeration and the supervisor |
-| `hil/` | Hardware harness: controller reference plus Arduino IO blocks |
+| `hil/` | Hardware harness `FurutaHardware.slx`: FurutaController on the ESP32 with the rig's sensor and motor drivers |
 | `twin/` | Digital twin model or geometry |
 
 Before you edit a model: take the Jira ticket, tell the team, and work on a branch.
