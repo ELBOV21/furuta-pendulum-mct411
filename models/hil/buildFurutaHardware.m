@@ -69,17 +69,25 @@ delete_block(s + "/In1");
 set_param(s + "/Out1", Name="sensors", Position=[760 93 790 107]);
 add_block("simulink/Sinks/Out1", s + "/failedReads", Position=[760 193 790 207]);
 add_block("simulink/Sinks/Out1", s + "/peakGapUs", Position=[760 243 790 257]);
+add_block("simulink/Sinks/Out1", s + "/overruns", Position=[760 293 790 307]);
+add_block("simulink/Sinks/Out1", s + "/gapUs", Position=[760 343 790 357]);
 fcn(s + "/Drivers", [80 60 260 260], [
-    "function [armCounts, pendulumRaw, failedReads, peakGapUs] = drivers(io)"
+    "function [armCounts, pendulumRaw, failedReads, peakGapUs, overruns, gapUs] = drivers(io)"
     "% Reads both sensors once per step: the arm encoder through the ESP32"
     "% pulse counter, the MT6701 over I2C with a bounded wait. Counts failed"
     "% reads and implausible jumps, and the longest gap between steps"
-    "% (an overrun shows as a gap above Ts). Outputs 0 in simulation on the PC."
-    "persistent lastRaw failed peak"
+    "% (an overrun shows as a gap above Ts). Counts the overruns: steps that"
+    "% started more than io.overrunGapUs after the previous one, from the third"
+    "% step (the first steps include the sensors' set-up). gapUs is this step's"
+    "% gap, logged so the true sample times can be rebuilt. Outputs 0 in"
+    "% simulation on the PC."
+    "persistent lastRaw failed peak late steps"
     "if isempty(lastRaw)"
     "    lastRaw = int32(-1);"
     "    failed = int32(0);"
     "    peak = int32(0);"
+    "    late = int32(0);"
+    "    steps = int32(0);"
     "end"
     "armCounts = int32(0);"
     "pendulumRaw = int32(0);"
@@ -105,9 +113,17 @@ fcn(s + "/Drivers", [80 60 260 260], [
     "if ok ~= 0"
     "    lastRaw = pendulumRaw;"
     "end"
-    "peak = max(peak, gap);"
+    "steps = min(steps + 1, int32(10));"
+    "if steps > 2"
+    "    peak = max(peak, gap);"
+    "    if gap > io.overrunGapUs"
+    "        late = late + 1;"
+    "    end"
+    "end"
     "failedReads = failed;"
     "peakGapUs = peak;"
+    "overruns = late;"
+    "gapUs = gap;"
     "end"], "io", "int32");
 fcn(s + "/ToRadians", [380 60 560 140], [
     "function [theta0, theta1] = toRadians(armCounts, pendulumRaw, P)"
@@ -128,6 +144,8 @@ set_param(add_line(s, "ToRadians/2", "Pack/2", autorouting="smart"), Name="theta
 add_line(s, "Pack/1", "sensors/1", autorouting="smart");
 set_param(add_line(s, "Drivers/3", "failedReads/1", autorouting="smart"), Name="failedReads");
 set_param(add_line(s, "Drivers/4", "peakGapUs/1", autorouting="smart"), Name="peakGapUs");
+set_param(add_line(s, "Drivers/5", "overruns/1", autorouting="smart"), Name="overruns");
+set_param(add_line(s, "Drivers/6", "gapUs/1", autorouting="smart"), Name="gapUs");
 
 %% Commands
 c = b("Commands");
@@ -181,6 +199,7 @@ set_param(add_line(model, "Controller/1", "Actuator/1", autorouting="smart"), Na
 logLine(model, "Controller", 1, "u");
 logLine(model, "Controller", 2, "status");
 logLine(model, "Sensors", 1, "sensors");
+logLine(model, "Sensors", 5, "gapUs");   % every step: the true sample times (FP-72)
 
 %% Health and angles on Displays, slowed to statsTs for the serial link
 add_block("simulink/Signal Routing/Bus Selector", b("Angles"), Position=[300 300 305 340], OutputSignals="theta0,theta1");
@@ -188,7 +207,7 @@ add_line(model, "Sensors/1", "Angles/1", autorouting="smart");
 add_block("simulink/Signal Routing/Bus Selector", b("Mode"), Position=[580 230 585 250], OutputSignals="mode");
 add_line(model, "Controller/2", "Mode/1", autorouting="smart");
 show = {"Angles/1", "theta0_deg", "180/pi"; "Angles/2", "theta1_deg", "180/pi"; ...
-    "Sensors/2", "failedReads", ""; "Sensors/3", "peakGapUs", ""; "Mode/1", "mode", ""};
+    "Sensors/2", "failedReads", ""; "Sensors/3", "peakGapUs", ""; "Sensors/4", "overruns", ""; "Mode/1", "mode", ""};
 for k = 1:size(show, 1)
     y = 300 + 60*(k - 1);
     hold = b(show{k, 2} + "Hold");

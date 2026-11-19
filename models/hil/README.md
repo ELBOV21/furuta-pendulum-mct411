@@ -4,10 +4,11 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 
 | File | What it gives |
 |---|---|
-| `FurutaHardware.slx` | The harness. **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (volts to PWM duty and DIR pin). **Commands** (Enable, SwingUp, Law, Theta0Ref) and **Actuator/MotorEnable** are constants to tune in Monitor & Tune; both start at 0, so the motor output is forced to zero. Logs `sensors`, `status` and `u`; displays the angles, the mode, failed reads and the longest step gap |
+| `FurutaHardware.slx` | The harness. **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (volts to PWM duty and DIR pin). **Commands** (Enable, SwingUp, Law, Theta0Ref) and **Actuator/MotorEnable** are constants to tune in Monitor & Tune; both start at 0, so the motor output is forced to zero. Logs `sensors`, `status`, `u` and `gapUs` (the measured time since the previous step); displays the angles, the mode, failed reads, the longest step gap and the overruns (steps later than `overrunGapUs` in `params/rigHardware.m`) |
 | `buildFurutaHardware.m` | Builds `FurutaHardware.slx` from `params/furutaParams.m` and `params/rigHardware.m`. Run it again after changing them. It also sets the controller models to the ESP32 board: every model in a model-reference hierarchy built for a target must use the same toolchain (in the simulation harness they still run on the PC) |
 | `countsToAngles.m` | Encoder counts and the MT6701 raw angle to θ0 and θ1 (rad), with the pendulum zero taken from the hanging reading |
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
+| `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (`run` struct: angles, estimated state, voltages, mode, step gaps, health counters, gains, note, git commit) |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
 | `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer). Proven in the rig tests R1 to R4 |
 
@@ -19,6 +20,7 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 2. In MATLAB, once per session: `setenv("NoDefaultCurrentDirectoryInExePath", "")` and `Simulink.fileGenControl("set", CacheFolder=rigHardware().buildFolder, CodeGenFolder=rigHardware().buildFolder, createDir=true)`. The build fails without the first on this PC, and the build folder must not contain spaces.
 3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. The first build takes a few minutes.
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
+5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")` (add `Law="none"` if the controller stayed Idle). It prints the failed reads, overruns and longest step.
 
 ## First run (2026-11-20, FP-71)
 
@@ -32,4 +34,14 @@ Monitor & Tune on COM3, motor output forced to zero (MotorEnable = 0, 12 V off).
 | Pendulum sign | Held near upright and leaned toward the CCW arm-tip motion: θ1 positive (`encoderSignPendulum` = +1, now checked) |
 | Supervisor | Idle when hanging, Stabilize near upright with Enable = 1 (34 s in total), gate open |
 | Controller sign | In Stabilize the LQR voltage follows the lean: correlation +0.90, the same sign in 98 % (θ1 > 3°) and 92 % (θ1 < −3°) of the samples, slope 55 V/rad against −K2 = 46 V/rad |
-| Timing | Longest step gap 6.38 ms against Ts = 5 ms: once at start (I2C set-up) and twice later. The model records only the worst gap; FP-72 should count the overruns before the loop is closed on the motor |
+| Timing | Longest step gap 6.38 ms against Ts = 5 ms. The display holds only the worst gap, so this run cannot say how often; FP-72 counted them: every other step (below) |
+
+## Velocity filter runs (2026-11-20, FP-72)
+
+Motor output forced to zero, 12 V off. Data: `data/2026-11-20_none_rest_run1.mat`, `2026-11-20_none_swing_run1.mat`; analysis in `analysis/velocityFilter.m`.
+
+| Check | Result |
+|---|---|
+| Sensors at rest | 60 s untouched: both angles read one value throughout, so no sensor noise at rest. 0 failed reads |
+| Step timing | The average period is exactly 5.00 ms, but the steps alternate: 6.37 ms, 3.63 ms, 6.37 ms... (about half the steps count as overruns). Every other sample is taken 1.37 ms late. The FP-71 reading of "6.38 ms three times" was the maximum rising three times. A probable cause is External mode sending the logs over serial in the same loop; it costs the velocity estimate up to ±27 % every other step and is the limit on the filter cutoff. To be found and removed before raising the cutoff |
+| Velocity filter | 15 Hz kept: the smallest estimate error on the swing with the timing as it is, 63° phase margin |

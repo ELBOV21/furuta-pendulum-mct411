@@ -16,3 +16,13 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | File | What it does |
 |---|---|
 | `hardwareSignCheck.m` | Sign check of the first hardware run with the motor off: the LQR voltage against the pendulum lean; writes `fp71-sign-check.png` |
+
+## Velocity estimate (FP-72)
+
+| File | What it does |
+|---|---|
+| `velocityFilter.m` | Live script: the velocity filter cutoff from the linear margins, the nonlinear simulation and two hardware runs; writes `fp72-velocity-filter.png` |
+| `velocityEstimate.m` | Offline copy of the controller's velocity estimate, to replay any cutoff on a logged run; optionally divides by the measured step gaps |
+| `velocityFilterMargins.m` | Margins of the LQR loop with the velocity filter inside it, for each cutoff |
+| `velocityCutoffSweep.m` | The standard disturbance on the realistic harness for each cutoff: requirements, voltage chatter |
+| `swingVelocityError.m` | Error of the estimate on a hardware swing against a zero-phase derivative on the real sample times |

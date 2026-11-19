@@ -27,6 +27,9 @@ function out = runScenario(scenario, opts)
 %                   hands over to the balance law, instead of the one in
 %                   controlRequirements. Lets a study find what a law can
 %                   catch without the supervisor giving up first (FP-65).
+%     ControllerP   parameter struct for FurutaController only (default: its
+%                   own furutaParams()), for example another velocity filter
+%                   cutoff (FP-72)
 %     PlantP        parameter struct for the plant only (default: the plant's
 %                   own furutaParams()). The controller keeps its own, so the
 %                   plant can differ from the model the law was designed on,
@@ -53,6 +56,7 @@ arguments
     opts.Gains struct = struct([])
     opts.PlantP struct = struct([])
     opts.CaptureRegion double = []
+    opts.ControllerP struct = struct([])
 end
 
 harness = "FurutaSimHarness";
@@ -78,6 +82,9 @@ if ~isempty(opts.PlantP)
 end
 if ~isempty(opts.Gains)
     in = setVariable(in, "G", opts.Gains, Workspace=string(opts.Law) + "Controller");
+end
+if ~isempty(opts.ControllerP)
+    in = setVariable(in, "P", opts.ControllerP, Workspace="FurutaController");
 end
 if ~isempty(opts.CaptureRegion)
     R = controlRequirements();
