@@ -8,8 +8,8 @@ function out = loadHardwareRun(file, opts)
 %                     estimated velocities (the rig has no other source of
 %                     velocity), on the same grid as t
 %     settings        scenario (the test name), law, plant = "hardware",
-%                     x0, stopTime, quantisation/driver/stickSlip = true (the
-%                     rig has them all), gains
+%                     x0, stopTime, quantisation/driver/stickSlip/backlash =
+%                     true (the rig has them all), gains
 %   and one more field, hardware: the step gaps, the voltage that reached
 %   the driver (uMotor) and the trip code, health counters, note, git
 %   commit, file and the parameters that were saved with the run.
@@ -59,7 +59,7 @@ if numel(parts) < 4
     test = string(name);
 end
 out.settings = struct(scenario=string(test), law=run.controlLaw, plant="hardware", ...
-    x0=out.x(1, :)', stopTime=t(end), quantisation=true, driver=true, stickSlip=true, gains=run.gains);
+    x0=out.x(1, :)', stopTime=t(end), quantisation=true, driver=true, stickSlip=true, backlash=true, gains=run.gains);
 out.hardware = struct(gapUs=run.gapUs(keep), uMotor=run.uMotor(keep), trip=run.trip(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
     overruns=run.overruns, law=string(run.law), note=string(run.note), gitCommit=string(run.gitCommit), ...
     gitDirty=run.gitDirty, recorded=run.recorded, params=run.params, file=string(file), window=opts.Window);

@@ -19,6 +19,9 @@ function out = runScenario(scenario, opts)
 %     Driver        supply limit and driver loss on the voltage (default true)
 %     StickSlip     arm breakaway and running friction (default true). Only
 %                   the analytic plant has it; the Simscape plant is viscous.
+%     Backlash      gearbox play between the motor and the arm, P.backlash,
+%                   with the arm encoder on the motor side as on the rig
+%                   (default false; analytic plant only, FP-62)
 %     Gains         struct of gains for the selected law, set as the variable
 %                   G in its model workspace for this run (default: the law
 %                   model's own, from params/). Lets a design script try
@@ -53,6 +56,7 @@ arguments
     opts.Quantisation (1,1) logical = true
     opts.Driver (1,1) logical = true
     opts.StickSlip (1,1) logical = true
+    opts.Backlash (1,1) logical = false
     opts.Gains struct = struct([])
     opts.PlantP struct = struct([])
     opts.CaptureRegion double = []
@@ -76,6 +80,7 @@ in = setVariable(in, "effects", effects, Workspace=harness);
 in = setVariable(in, "x0", opts.x0, Workspace=plantModel);
 if plantModel == "FurutaPlantAnalytic"
     in = setVariable(in, "stickSlip", double(opts.StickSlip), Workspace=plantModel);
+    in = setVariable(in, "backlash", double(opts.Backlash), Workspace=plantModel);
 end
 if ~isempty(opts.PlantP)
     in = setVariable(in, "P", opts.PlantP, Workspace=plantModel);
@@ -114,7 +119,8 @@ out.tPlant = x.Time;
 out.x = rows(x.Data, 4);
 out.settings = struct(scenario=scenario, law=opts.Law, plant=opts.Plant, x0=opts.x0, ...
     stopTime=opts.StopTime, quantisation=opts.Quantisation, driver=opts.Driver, ...
-    stickSlip=opts.StickSlip && opts.Plant == "analytic", gains=opts.Gains);
+    stickSlip=opts.StickSlip && opts.Plant == "analytic", backlash=opts.Backlash && opts.Plant == "analytic", ...
+    gains=opts.Gains);
 end
 
 function T = defaultStopTime(scenario)
