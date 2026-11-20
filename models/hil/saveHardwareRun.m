@@ -14,7 +14,9 @@ function file = saveHardwareRun(test, note, opts)
 %     t, Ts                  time (s) and sample time
 %     theta0, theta1         measured angles (rad)
 %     xHat                   the controller's estimate [theta0 theta1 dtheta0 dtheta1]
-%     u, uRequest            voltage sent to the driver and the one the law asked for (V)
+%     u, uRequest            voltage from the controller and the one the law asked for (V)
+%     uMotor, trip           voltage that reached the driver (clamped to MaxVoltage, 0 when
+%                            tripped) and the trip code (safetyTrip; NaN before FP-74)
 %     mode, saturated, gateOpen   supervisor mode (ControlMode values), voltage limit hit, gate
 %     gapUs                  measured time since the previous step (us)
 %     failedReads, peakGapUs, overruns   health counters at the end of the run
@@ -53,6 +55,8 @@ run.mode = at("status.mode");
 run.saturated = at("status.saturated");
 run.gateOpen = at("status.gateOpen");
 run.gapUs = at("gapUs");
+run.uMotor = at("uMotor");
+run.trip = at("trip");
 run.failedReads = last("failedReadsHold:1");
 run.peakGapUs = last("peakGapUsHold:1");
 run.overruns = last("overrunsHold:1");

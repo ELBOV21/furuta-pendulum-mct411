@@ -60,6 +60,7 @@ classdef tHardwareRunLog < matlab.unittest.TestCase
         function runsFromBeforeTheNewFieldsLoad(testCase)
             out = loadHardwareRun("2026-11-20_lqr_motoroff_run1.mat");
             testCase.verifyTrue(all(isnan(out.hardware.gapUs)));
+            testCase.verifyTrue(all(isnan(out.hardware.uMotor)));
             testCase.verifyTrue(all(isnan(out.saturated)));
             testCase.verifyEqual(out.hardware.failedReads, 0);
         end
@@ -115,6 +116,8 @@ classdef tHardwareRunLog < matlab.unittest.TestCase
             testCase.verifyEqual(out.uRequest, 2*t, AbsTol=1e-12);
             testCase.verifyEqual(out.saturated, ones(100, 1));
             testCase.verifyEqual(out.hardware.gapUs, 5000*ones(100, 1));
+            testCase.verifyEqual(out.hardware.uMotor, 0.5*t, AbsTol=1e-12);
+            testCase.verifyEqual(out.hardware.trip, zeros(100, 1));
             testCase.verifyEqual([out.hardware.failedReads, out.hardware.peakGapUs, out.hardware.overruns], [0, 5100, 3]);
             testCase.verifyEqual(out.settings.scenario, "unit");
         end
@@ -135,7 +138,7 @@ signals = {named("sensors.theta0", 0.1*t), named("sensors.theta1", pi - t), ...
     named("status.xHat(1)", t), named("status.xHat(2)", t), named("status.xHat(3)", t), ...
     named("status.xHat(4)", t), named("u", 0*t), named("status.uRequest", 2*t), ...
     named("status.mode", mode), named("status.saturated", 1 + 0*t), named("status.gateOpen", 0*t), ...
-    named("gapUs", 5000 + 0*t), named("failedReadsHold:1", 0*t), ...
+    named("gapUs", 5000 + 0*t), named("uMotor", 0.5*t), named("trip", 0*t), named("failedReadsHold:1", 0*t), ...
     named("peakGapUsHold:1", 5100 + 0*t), named("overrunsHold:1", 3 + 0*t)};
 id = Simulink.sdi.createRun("tHardwareRunLog", "vars", signals{:});
 testCase.addTeardown(@() Simulink.sdi.deleteRun(id));
