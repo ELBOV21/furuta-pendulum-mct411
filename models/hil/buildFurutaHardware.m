@@ -135,7 +135,9 @@ fcn(s + "/ToRadians", [380 60 560 140], [
     "end"
     "[theta0, theta1] = countsToAngles(armCounts, pendulumRaw, hanging, P);"
     "end"], "P");
-add_block("simulink/Signal Routing/Bus Creator", s + "/Pack", Position=[640 60 645 140], Inputs="2", ...
+add_block("simulink/Math Operations/Gain", s + "/ToSeconds", Gain="1e-6", OutDataTypeStr="double", ...
+    Position=[540 165 590 195]);   % the measured step gap, so the estimate divides by the real interval (FP-107)
+add_block("simulink/Signal Routing/Bus Creator", s + "/Pack", Position=[640 60 645 180], Inputs="3", ...
     OutDataTypeStr="Bus: SensorBus", NonVirtualBus="on");
 add_line(s, "Drivers/1", "ToRadians/1", autorouting="smart");
 add_line(s, "Drivers/2", "ToRadians/2", autorouting="smart");
@@ -146,6 +148,8 @@ set_param(add_line(s, "Drivers/3", "failedReads/1", autorouting="smart"), Name="
 set_param(add_line(s, "Drivers/4", "peakGapUs/1", autorouting="smart"), Name="peakGapUs");
 set_param(add_line(s, "Drivers/5", "overruns/1", autorouting="smart"), Name="overruns");
 set_param(add_line(s, "Drivers/6", "gapUs/1", autorouting="smart"), Name="gapUs");
+add_line(s, "Drivers/6", "ToSeconds/1", autorouting="smart");
+set_param(add_line(s, "ToSeconds/1", "Pack/3", autorouting="smart"), Name="dt");
 
 %% Commands
 c = b("Commands");

@@ -8,6 +8,9 @@ function createControllerInterface()
 %   SensorBus   harness -> controller: the measured angles
 %     theta0       rad   arm angle, not wrapped
 %     theta1       rad   pendulum angle, zero upright, wrapped to (-pi, pi]
+%     dt           s     time since the previous sample: measured on the rig,
+%                        whose steps are not exactly P.Ts apart (FP-107); P.Ts
+%                        in simulation
 %   CommandBus  harness or dashboard -> controller: what the operator wants
 %     enable       -     operator permission; false turns the motor off
 %     swingUp      -     allow the swing-up; false only catches near upright
@@ -32,7 +35,8 @@ section = getSection(dictionary, "Design Data");
 
 addEntry(section, "SensorBus", makeBus("Measured angles, harness to controller", { ...
     "theta0",   "double", 1, "rad", "Arm angle, not wrapped"
-    "theta1",   "double", 1, "rad", "Pendulum angle, zero upright, wrapped to (-pi, pi]"}));
+    "theta1",   "double", 1, "rad", "Pendulum angle, zero upright, wrapped to (-pi, pi]"
+    "dt",       "double", 1, "s",   "Time since the previous sample: measured on the rig, P.Ts in simulation"}));
 addEntry(section, "CommandBus", makeBus("Operator commands to the controller", { ...
     "enable",    "boolean",          1, "", "Operator permission; false turns the motor off"
     "swingUp",   "boolean",          1, "", "Allow the swing-up; false only catches near upright"

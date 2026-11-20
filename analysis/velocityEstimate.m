@@ -1,5 +1,5 @@
 function [velocity, velocityRealDt] = velocityEstimate(theta, cutoff, Ts, gapUs)
-%velocityEstimate Replay the controller's velocity estimate on logged angles (FP-72).
+%velocityEstimate Replay the controller's velocity estimate on logged angles (FP-72, FP-107).
 %   velocity = velocityEstimate(theta, cutoff, Ts) runs the filter of
 %   FurutaController/StateEstimate offline: the wrapped difference of two
 %   samples over Ts, low-pass at cutoff (Hz; Inf for no filter). theta is
@@ -11,7 +11,8 @@ function [velocity, velocityRealDt] = velocityEstimate(theta, cutoff, Ts, gapUs)
 %   [velocity, velocityRealDt] = velocityEstimate(theta, cutoff, Ts, gapUs)
 %   also returns the same filter dividing by the measured time since the
 %   previous step (gapUs, in us, as saveHardwareRun stores it) instead of
-%   Ts: what the estimate would be if the controller knew the real timing.
+%   Ts: what the controller computes since FP-107 (velocityStep), the
+%   first output being what it computed before.
 %
 %   Example: the estimate that would have run at 30 Hz on a hardware run
 %     run = load("data/2026-11-20_none_swing_run1.mat").run;
