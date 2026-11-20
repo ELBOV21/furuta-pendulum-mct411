@@ -39,6 +39,10 @@ Before: the pendulum hangs still, the arm in the middle of its travel, nothing l
 
 If it trips: the trip display says why; set MotorEnable = 0, look, then 1 again to retry. If the pendulum falls, the supervisor leaves Stabilize and the voltage goes to 0 by itself (SwingUp stays 0).
 
+## First motor-on try (2026-11-20, FP-74)
+
+Data: `data/2026-11-20_lqr_balance_run1.mat`. MaxVoltage 4 V. The pendulum was lifted with Enable already 1, so the LQR took over near 20° (step 3 of the procedure says: hold it upright first, then Enable). It pushed the arm the way its θ1 reading asked, and the pendulum fell further: the pendulum sign was reversed (see the FP-71 table below). The arm trip (code 1) cut the motor when the arm passed 90°; the controller and the trip otherwise did what they should. Fixed: `encoderSignPendulum` = −1, checked by `armPendulumCoupling` and `tests/tHardwareIO.m`.
+
 ## First run (2026-11-20, FP-71)
 
 Monitor & Tune on COM3, motor output forced to zero (MotorEnable = 0, 12 V off). Data: `data/2026-11-20_lqr_motoroff_run1.mat`; numbers and figure from `analysis/hardwareSignCheck.m`.
@@ -48,9 +52,9 @@ Monitor & Tune on COM3, motor output forced to zero (MotorEnable = 0, 12 V off).
 | Link | Connected after the port was set as "Manually Select, COM3" (with "Manually Specify, 3" External mode read the 3 as the symbols file name). 842 s without a drop |
 | Sensors | 0 failed reads in 842 s |
 | Arm sign | Turned CCW by hand: θ0 0 → +18.4° (as `encoderSignArm` says) |
-| Pendulum sign | Held near upright and leaned toward the CCW arm-tip motion: θ1 positive (`encoderSignPendulum` = +1, now checked) |
+| Pendulum sign | Held near upright and leaned toward the CCW arm-tip motion: θ1 positive, so `encoderSignPendulum` = +1. **Wrong**: the first motor-on try (FP-74) pushed the wrong way, and `analysis/armPendulumCoupling.m` on this run's arm turns shows the hanging pendulum accelerating against the model's sign (ratio −0.72, model +1.06). Corrected to −1 |
 | Supervisor | Idle when hanging, Stabilize near upright with Enable = 1 (34 s in total), gate open |
-| Controller sign | In Stabilize the LQR voltage follows the lean: correlation +0.90, the same sign in 98 % (θ1 > 3°) and 92 % (θ1 < −3°) of the samples, slope 55 V/rad against −K2 = 46 V/rad |
+| Controller sign | (Consistent with the θ1 reading, so it could not see that the reading itself was mirrored.) In Stabilize the LQR voltage follows the lean: correlation +0.90, the same sign in 98 % (θ1 > 3°) and 92 % (θ1 < −3°) of the samples, slope 55 V/rad against −K2 = 46 V/rad |
 | Timing | Longest step gap 6.38 ms against Ts = 5 ms. The display holds only the worst gap, so this run cannot say how often; FP-72 counted them: every other step (below) |
 
 ## Velocity filter and step timing runs (2026-11-20, FP-72 and FP-107)

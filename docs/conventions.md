@@ -33,6 +33,8 @@ Motor: `Rm` (Ω), `Kt` (N·m/A), `Ke` (V·s/rad), `Ng` (gear ratio).
 
 Test for the hardware: with the arm held, push the pendulum tip the way the arm would move for positive θ0. The θ1 reading must go positive. Apply a small positive `u`: θ0 must increase.
 
+The push test depends on reading a direction by eye, and on 2026-11-20 it passed with the pendulum sign reversed (FP-74). The decisive test for θ1 is the mechanics: with the pendulum hanging, turn the arm back and forth by hand during a run, save it, and run `analysis/armPendulumCoupling.m`. The pendulum must accelerate with the sign the model gives (`signsAgree` true); if not, flip `encoderSignPendulum`. Check θ0 first (turn the arm counter-clockwise seen from above: θ0 rises), because a mirrored θ0 flips the ratio too.
+
 ## State vector
 
 ```
