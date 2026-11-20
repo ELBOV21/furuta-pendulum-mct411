@@ -6,6 +6,7 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 |---|---|
 | `FurutaHardware.slx` | The harness. **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (volts to PWM duty and DIR pin). **Commands** (Enable, SwingUp, Law, Theta0Ref) and **Actuator/MotorEnable** are constants to tune in Monitor & Tune; both start at 0, so the motor output is forced to zero. Logs `sensors`, `status`, `u` and `gapUs` (the measured time since the previous step, also passed to the controller as `dt` in SensorBus); displays the angles, the mode, failed reads, the longest step gap and the overruns (steps later than `overrunGapUs` in `params/rigHardware.m`) |
 | `buildFurutaHardware.m` | Builds `FurutaHardware.slx` from `params/furutaParams.m` and `params/rigHardware.m`. Run it again after changing them. It also sets the controller models to the ESP32 board: every model in a model-reference hierarchy built for a target must use the same toolchain (in the simulation harness they still run on the PC) |
+| `safetyTrip.m` | The software trip in Actuator, between the controller and the driver: clamps the voltage to **MaxVoltage** and cuts it (latched until MotorEnable goes to 0) if the arm passes `tripArmLimit`, moves faster than `tripArmSpeed`, a sensor read fails, or the voltage stays pinned at MaxVoltage longer than `tripPinnedTime` (`params/rigHardware.m`). The **trip** display gives the reason (1 to 4). Not the emergency stop of FP-58/FP-60 |
 | `countsToAngles.m` | Encoder counts and the MT6701 raw angle to θ0 and θ1 (rad), with the pendulum zero taken from the hanging reading |
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
 | `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (simulation runs made since are skipped). The law comes from Commands/Law, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
@@ -22,6 +23,21 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. The first build takes a few minutes.
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
 5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")`. It prints the failed reads, overruns and longest step. Later: `out = loadHardwareRun("<file name>")`, then for example `checkRequirements(out)`.
+
+## First balance (FP-74): the procedure
+
+Motor on. One person at the rig, MATLAB in reach; until the emergency stop exists (FP-58/FP-60), the 12 V switch is the stop: keep a hand near it.
+
+Before: the pendulum hangs still, the arm in the middle of its travel, nothing loose near the arm, `buildtool` passes. In MATLAB, the two setup lines of "Running it", then **Monitor & Tune** with 12 V **off**.
+
+1. Connected, 12 V still off: check the displays (θ1 about 180°, 0 failed reads, mode 0 Idle, trip 0). Lift the pendulum to upright by hand: θ1 reads near 0. Let it hang again.
+2. **12 V on.** MotorEnable = 1 (MaxVoltage = 4 V). Enable is still 0, so the controller is Idle: nothing must move.
+3. Lift the pendulum to upright and hold it still, θ1 within about 2°. Set **Enable = 1** and **let go at once**: while it is held, the controller pushes against the hand and the trip cuts the motor after 0.5 s with the voltage pinned (trip 4).
+4. It balances: leave it 60 s. Then light taps on the pendulum, one at a time, a few seconds apart.
+5. To stop: **Enable = 0** (the controller goes Idle and the pendulum falls: catch it), then MotorEnable = 0, then 12 V off. If anything looks wrong, 12 V off first.
+6. **Stop**, then `saveHardwareRun("balance", "<what happened>")`.
+
+If it trips: the trip display says why; set MotorEnable = 0, look, then 1 again to retry. If the pendulum falls, the supervisor leaves Stabilize and the voltage goes to 0 by itself (SwingUp stays 0).
 
 ## First run (2026-11-20, FP-71)
 
