@@ -105,7 +105,7 @@ classdef tFurutaController < matlab.unittest.TestCase
             % mode is reached whatever the designed gains (tLqr tests the LQR)
             in = setVariable(in, "G", struct(K=[0 0 0 0], uc=0, uSmooth=0.2), Workspace="LqrController");
             % ideal sensors and driver: these tests are about the controller (FP-46 tests the effects)
-            in = setVariable(in, "effects", struct(quantisation=false, driver=false), Workspace=h);
+            in = setVariable(in, "effects", struct(quantisation=false, driver=false, theta1Offset=0), Workspace=h);
             in = setModelParameter(in, StopTime=string(T));
             out = sim(in);
             port = @(name) str2double(get_param(h + "/" + name, "Port"));

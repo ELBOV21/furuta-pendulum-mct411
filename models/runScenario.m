@@ -33,6 +33,8 @@ function out = runScenario(scenario, opts)
 %     ControllerP   parameter struct for FurutaController only (default: its
 %                   own furutaParams()), for example another velocity filter
 %                   cutoff (FP-72)
+%     Theta1Offset  rad, zero error added to the pendulum reading (default 0):
+%                   the rig reads about -1 deg when truly upright (FP-62)
 %     PlantP        parameter struct for the plant only (default: the plant's
 %                   own furutaParams()). The controller keeps its own, so the
 %                   plant can differ from the model the law was designed on,
@@ -61,6 +63,7 @@ arguments
     opts.PlantP struct = struct([])
     opts.CaptureRegion double = []
     opts.ControllerP struct = struct([])
+    opts.Theta1Offset (1,1) double = 0
 end
 
 harness = "FurutaSimHarness";
@@ -71,7 +74,7 @@ end
 load_system(harness);
 
 commands = struct(enable=true, swingUp=scenario == "swingUp", law=opts.Law, theta0Ref=0);
-effects = struct(quantisation=opts.Quantisation, driver=opts.Driver);
+effects = struct(quantisation=opts.Quantisation, driver=opts.Driver, theta1Offset=opts.Theta1Offset);
 
 in = Simulink.SimulationInput(harness);
 in = setBlockParameter(in, harness + "/Plant", "ModelName", plantModel);
