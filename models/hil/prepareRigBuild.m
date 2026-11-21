@@ -9,6 +9,8 @@ function prepareRigBuild()
 %       (the path must not contain spaces)
 %     - deletes the compiled controller models in that folder, so the next
 %       build makes them again from the current params/
+%     - makes the project root the current folder, where External mode
+%       finds the symbols file of the build
 %     - stops the board-discovery helpers that earlier builds left running
 %       (Windows only, see below)
 %
@@ -27,6 +29,14 @@ function prepareRigBuild()
 %   serial port, and the next build starts a fresh one.
 
 H = rigHardware();
+% External mode looks for the symbols file of the build from the current
+% folder; started elsewhere it fails with "File '3' with symbols ... not
+% found" although the build succeeded (2026-11-21).
+root = currentProject().RootFolder;
+if ~strcmp(pwd, root)
+    fprintf("Current folder changed to the project root (was %s).\n", pwd);
+    cd(root);
+end
 stopped = stopDiscoveryHelpers();
 setenv("NoDefaultCurrentDirectoryInExePath", "");
 Simulink.fileGenControl("set", CacheFolder=H.buildFolder, CodeGenFolder=H.buildFolder, createDir=true);
