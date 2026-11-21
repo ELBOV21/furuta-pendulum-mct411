@@ -47,9 +47,9 @@ classdef tFurutaController < matlab.unittest.TestCase
             % the capture speed, as the rig's shake does; past it, it gives up.
             % A 4 V clamp makes this start unrecoverable.
             R = testCase.R;
-            P = furutaParams();
-            P.uLimit = 4;
-            out = runScenario("disturbance", x0=[0; deg2rad(10); 0; 2.5], ControllerP=P, StopTime=1.5);
+            clamped = furutaParams();
+            clamped.uLimit = 4;
+            out = runScenario("disturbance", x0=[0; deg2rad(10); 0; 2.5], ControllerP=clamped, StopTime=1.5);
             fast = abs(out.xHat(:, 4)) > R.captureDtheta1 & abs(out.xHat(:, 2)) < R.fallTheta1;
             testCase.assertNotEmpty(find(fast, 1), "the run never moved faster than the capture speed");
             testCase.verifyTrue(all(out.mode(fast) == ControlMode.Stabilize));
