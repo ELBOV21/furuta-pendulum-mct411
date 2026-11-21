@@ -4,6 +4,15 @@ Experiment logs. File name: `YYYY-MM-DD_<controller>_<test>_runN.mat`. Each file
 
 Keep files small. Do not commit raw video.
 
+Runs of the hardware harness are saved with `saveHardwareRun` and read back with `loadHardwareRun`, which gives the same fields as a simulation run (`runScenario`); the `run` struct is described in `models/hil/saveHardwareRun.m`. The older tests below have their own structs.
+
 | Files | Test | Used by |
 |---|---|---|
 | `2026-11-18_none_freeswing_run2.mat` to `run8.mat` | Pendulum free swings with the 609ZZ bearing, motor off, MT6701 at 200 Hz (`swing` struct: raw counts, angle, notes, git commit). Runs 6 to 8 from about 30° give the parameters; runs 2 to 5 are large swings | `analysis/pendulumFreeSwing.m` (FP-61) |
+| `2026-10-22_none_motorsteady_run1.mat`, `motorstall_run1`, `motordeadzone_run1` | Motor tests M2 (steady speed), M4 (stall), M3 (dead zone) on the bench (`test` struct: table, procedure, set-up). `ccwDirPin` = 1: the direction-pin level that turned the shaft CCW **on that day**; the motor leads were reversed on 2026-10-31 | `analysis/fitMotorParams.m` (FP-61) |
+| `2026-11-01_none_armstep_run1.mat` to `run6.mat` | Arm step test R4, pendulum tied to the arm, 5 ms (`step` struct: arm counts, PWM, direction) | `analysis/fitArmStep.m` (FP-61) |
+| `2026-11-20_lqr_motoroff_run1.mat` | First run of `FurutaHardware` on the ESP32, motor output forced to zero: arm turned and pendulum leaned by hand to check the signs (`run` struct: angles, estimated state, LQR voltage, mode, gains, git commit) | `analysis/hardwareSignCheck.m` (FP-71) |
+| `2026-11-20_none_rest_run1.mat` | `FurutaHardware`, motor output forced to zero, 60 s untouched: sensor noise at rest (`run` struct from `saveHardwareRun`) | `analysis/velocityFilter.m` (FP-72) |
+| `2026-11-20_none_swing_run1.mat` | The same, pendulum swinging freely from about 56°, arm untouched; the first 30 s were disturbed and are not used. With the step gaps (`gapUs`) | `analysis/velocityFilter.m`, `tests/tVelocityFilter.m` (FP-72) |
+| `2026-11-20_none_gaponly_run1.mat` | The same, pendulum hanging, only the step gaps logged (`run` struct with t, gapUs and the counters, no angles): the test that the logging delays the steps | `analysis/velocityFilter.m` (FP-107) |
+| `2026-11-20_none_swing_run2.mat` | Free swing from about 50° twice (5 to 25 s), with the estimate over the measured interval (cutoff 15 Hz at the time) | `analysis/velocityFilter.m`, `tests/tVelocityFilter.m` (FP-107) |

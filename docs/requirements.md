@@ -43,4 +43,4 @@ The course spec (sections 4.3 and 4.7) names the metrics but gives no values, so
 ## Open points
 
 - The pendulum friction was measured on 2026-11-18 (free swings with the new 609ZZ bearing, FP-61): `b1` = 6.4e-5 N·m·s/rad, 1.3 times the old estimate, plus a dry friction `Tc1` = 4.5e-5 N·m. The earlier worry about 30 times the estimate (unstable pole down to 4.1 1/s) no longer applies; the dry friction is in the analytic plant's stick-slip model, so the harness tests include it.
-- The capture region is a first guess until the LQR exists.
+- The capture region was a first guess until the LQR existed. Measured with the LQR of FP-49 (`analysis/lqrDesign.m`): it recovers from 15° moving away at up to 2.25 rad/s, from 20° only up to 1.0 rad/s, and not from 25°, every edge set by the 10 V gate. 20° and 3 rad/s is not reachable; **proposed: |θ1| ≤ 15° and |θ̇1| ≤ 1.5 rad/s**, to be agreed with FP-44 and FP-65. The supervisor needs hysteresis so that it does not give up at the edge (FP-66).

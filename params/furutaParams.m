@@ -84,5 +84,9 @@ P.encoderSignArm = -1;             % counts fall for CCW (positive theta0); iden
 P.dirPositive = 0;                 % driver Dir pin level that turns the arm CCW; identified
                                    % 2026-10-31 (motor leads reversed since the motor tests)
 P.countsPendulum = 2^14;           % counts/rev, MT6701 magnetic angle sensor, 14-bit angle over I2C
-P.velocityCutoff = 15;             % Hz, low-pass on the velocity estimate (design choice)
+P.encoderSignPendulum = 1;         % +1: the MT6701 counts rise when theta1 rises; checked on the rig
+                                   % 2026-11-20 with the push test of docs/conventions.md (FP-71)
+P.velocityCutoff = 30;             % Hz, low-pass on the velocity estimate; 15 Hz until the estimate
+                                   % divided by the measured step interval (FP-107), then 30 Hz: half the
+                                   % velocity error on the rig, +7 deg phase margin (analysis/velocityFilter.m)
 end

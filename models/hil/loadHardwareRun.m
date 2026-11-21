@@ -1,0 +1,82 @@
+function out = loadHardwareRun(file, opts)
+%loadHardwareRun Load a hardware run in the same structure as a simulation run.
+%   out = loadHardwareRun(file) reads a run saved by saveHardwareRun and
+%   returns the fields of runScenario, so the same analysis works on the
+%   rig and in simulation (for example checkRequirements(out)):
+%     t, mode, xHat, u, uRequest, saturated, gateOpen   controller signals at P.Ts
+%     tPlant, x       the state of the rig: the measured angles with the
+%                     estimated velocities (the rig has no other source of
+%                     velocity), on the same grid as t
+%     settings        scenario (the test name), law, plant = "hardware",
+%                     x0, stopTime, quantisation/driver/stickSlip = true (the
+%                     rig has them all), gains
+%   and one more field, hardware: the step gaps, health counters, note,
+%   git commit, file and the parameters that were saved with the run.
+%   file is a path, or a name in the project's data folder.
+%
+%   Name-value options:
+%     Window  [from to] in s: keep only that part of the run, with the time
+%             starting again at 0 (for example to skip a disturbed start)
+%
+%   Runs saved before a field was logged (gapUs, saturated, overruns) give
+%   NaN for it.
+%
+%   Example: the requirements on a balance run, from its fifth second
+%     out = loadHardwareRun("2026-11-25_lqr_balance_run1.mat", Window=[5 Inf]);
+%     checkRequirements(out)
+
+arguments
+    file (1,1) string
+    opts.Window (1,2) double = [0 Inf]
+end
+
+if ~isfile(file)
+    file = fullfile(currentProject().RootFolder, "data", file);
+end
+contents = load(file);
+assert(isfield(contents, "run"), "loadHardwareRun:notHardware", ...
+    "%s has no struct run: it was not saved by saveHardwareRun.", file);
+run = fillMissing(contents.run);
+
+keep = run.t >= opts.Window(1) & run.t <= opts.Window(2);
+assert(nnz(keep) > 1, "loadHardwareRun:emptyWindow", "The window [%g %g] s holds no samples.", opts.Window);
+t = run.t(keep) - run.t(find(keep, 1));
+
+out.t = t;
+out.mode = run.mode(keep);
+out.xHat = run.xHat(keep, :);
+out.uRequest = run.uRequest(keep);
+out.saturated = run.saturated(keep);
+out.gateOpen = run.gateOpen(keep);
+out.u = run.u(keep);
+out.tPlant = t;
+out.x = [run.theta0(keep), run.theta1(keep), run.xHat(keep, 3), run.xHat(keep, 4)];
+[~, name] = fileparts(file);
+parts = split(name, "_");
+test = join(parts(3:end - 1), "_");      % YYYY-MM-DD_<law>_<test>_runN
+if numel(parts) < 4
+    test = string(name);
+end
+out.settings = struct(scenario=string(test), law=run.controlLaw, plant="hardware", ...
+    x0=out.x(1, :)', stopTime=t(end), quantisation=true, driver=true, stickSlip=true, gains=run.gains);
+out.hardware = struct(gapUs=run.gapUs(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
+    overruns=run.overruns, law=string(run.law), note=string(run.note), gitCommit=string(run.gitCommit), ...
+    gitDirty=run.gitDirty, recorded=run.recorded, params=run.params, file=string(file), window=opts.Window);
+end
+
+function run = fillMissing(run)
+% Runs from before a field existed (the FP-71 run, the FP-72 runs).
+n = numel(run.t);
+for name = ["saturated", "gapUs"]
+    if ~isfield(run, name)
+        run.(name) = NaN(n, 1);
+    end
+end
+defaults = struct(overruns=NaN, controlLaw=ControlLaw.Lqr, params=struct([]), gitDirty=false, ...
+    source="", note="", recorded=NaT);
+for name = string(fieldnames(defaults))'
+    if ~isfield(run, name)
+        run.(name) = defaults.(name);
+    end
+end
+end
