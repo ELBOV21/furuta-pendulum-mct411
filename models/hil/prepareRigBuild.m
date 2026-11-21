@@ -1,4 +1,4 @@
-function prepareRigBuild()
+function prepareRigBuild(opts)
 %prepareRigBuild Get MATLAB ready for a FurutaHardware build, with the current parameters (FP-62).
 %   prepareRigBuild() does what a Monitor & Tune session of
 %   models/hil/FurutaHardware.slx needs, once per session and again after
@@ -16,8 +16,12 @@ function prepareRigBuild()
 %       back to "Manually Select" (a bare number breaks External mode)
 %     - makes the project root the current folder, where External mode
 %       finds the symbols file of the build
-%     - stops the board-discovery helpers that earlier builds left running
-%       (Windows only, see below)
+%   prepareRigBuild(StopHelpers=true) also stops the board-discovery
+%   helpers that earlier builds left running (Windows only, see below). Off
+%   by default: on 2026-11-22 External mode stopped connecting after it had
+%   stopped 1 and then 5 of them (the build cleared the COM3 choice, as if
+%   the support package no longer saw the board); a live helper may be
+%   among them. Use it only with no Monitor & Tune session planned.
 %
 %   Why the last step: the controller models compile their parameters (P, R,
 %   G) as tunable values, and Simulink rebuilds a referenced model only when
@@ -33,6 +37,9 @@ function prepareRigBuild()
 %   on 2026-11-21 left 14 of them loading the CPU. They do not touch the
 %   serial port, and the next build starts a fresh one.
 
+arguments
+    opts.StopHelpers (1,1) logical = false
+end
 H = rigHardware();
 % External mode looks for the symbols file of the build from the current
 % folder; started elsewhere it fails with "File '3' with symbols ... not
@@ -42,7 +49,10 @@ if ~strcmp(pwd, root)
     fprintf("Current folder changed to the project root (was %s).\n", pwd);
     cd(root);
 end
-stopped = stopDiscoveryHelpers();
+stopped = 0;
+if opts.StopHelpers
+    stopped = stopDiscoveryHelpers();
+end
 setenv("NoDefaultCurrentDirectoryInExePath", "");
 Simulink.fileGenControl("set", CacheFolder=H.buildFolder, CodeGenFolder=H.buildFolder, createDir=true);
 controllers = ["FurutaController", "LqrController", "PidController", "PolePlacementController", "SwingUpController"];
