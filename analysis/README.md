@@ -11,6 +11,14 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | `fitArmStep.m` | Arm inertia and viscous friction from six voltage steps; writes `fp61-arm-step-fit.png` |
 | `pendulumFreeSwing.m` | Live script: pendulum inertia and bearing friction from free swings (uses `fitFreeSwing.m`, `fitSwingFriction.m`) |
 
+## Controller design (FP-47, FP-49)
+
+| File | What it does |
+|---|---|
+| `lqrDesign.m` | Live script: the LQR from Bryson's rule, its tuning log on the nonlinear harness, margins, robustness and capture region; writes `params/lqrGains.m` and `fp49-lqr-disturbance.png` |
+| `pidDesign.m` | Live script: the two-loop PID by linear analysis (why one loop and Ziegler–Nichols fail, successive loop closure, margin-based fine tuning), its tuning log on the nonlinear harness, poles, margins and robustness; writes `params/pidGains.m` and `fp47-*.png` |
+| `checkRequirements.m` | Measures a disturbance run against the eight control requirements |
+
 ## Hardware (FP-71)
 
 | File | What it does |
