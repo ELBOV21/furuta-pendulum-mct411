@@ -70,6 +70,8 @@ end
 % A run leaves MotorEnable and Enable at the values set during it, and a
 % saved 1 makes the motor live as soon as the program starts: start at 0.
 if bdIsLoaded("FurutaHardware")
+    ws = get_param("FurutaHardware", "ModelWorkspace");
+    ws.reload;                                   % H = rigHardware(): trip limits, pins
     set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
     set_param("FurutaHardware/Commands/Enable", "Value", "false");
     save_system("FurutaHardware");

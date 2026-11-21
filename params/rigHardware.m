@@ -42,6 +42,12 @@ H.io.tripArmSpeed = 6;             % rad/s, arm speed; taps reach 2.7 rad/s. Abo
                                    % the arm can reach at 4 V: it guards higher clamps
 H.io.tripPinnedTime = 0.5;         % s, voltage at the clamp without a break; taps pin it 0.08 s
                                    % at most. A runaway (wrong sign, arm stuck) pins it for good
+H.io.tripSpeedTime = 0.15;         % s, the arm speed must stay above tripArmSpeed this long: the
+                                   % gear play rattles the motor-side estimate to 6.1 rad/s for a few
+                                   % ms (run M); a real 6 rad/s runaway moves the arm 50 deg meanwhile
+H.io.rearmArmLimit = deg2rad(80);  % rad, re-arm only with the arm back inside this
+H.io.rearmSpeed = 0.5;             % rad/s, ... nearly still
+H.io.rearmTime = 1;                % s, ... and the controller asking for 0 V, without a break
 
 % Health displays
 H.io.overrunGapUs = 5500;         % us, a step that starts later than this after the previous

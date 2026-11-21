@@ -193,9 +193,10 @@ add_block("simulink/Sources/Constant", a + "/MaxVoltage", Position=[40 250 120 2
 % The software trip, independent of the controller (safetyTrip, FP-74)
 fcn(a + "/Trip", [180 160 360 300], [
     "function [uMotor, tripCode] = trip(u, xHat, failedReads, maxVoltage, motorEnable, io, Ts)"
-    "% Clamps u to +-maxVoltage and cuts it (latched) if the arm goes too far or"
-    "% too fast, a sensor read fails or the voltage stays pinned; MotorEnable = 0"
-    "% clears the trip (safetyTrip)."
+    "% Clamps u to +-maxVoltage and cuts it if the arm goes too far or stays too"
+    "% fast, a sensor read fails or the voltage stays pinned. It re-arms by itself"
+    "% once safe (arm back and still, controller idle) except after a sensor fault;"
+    "% MotorEnable = 0 always cuts and clears (safetyTrip)."
     "persistent state"
     "if isempty(state)"
     "    state = safetyTrip();"
@@ -267,7 +268,7 @@ note.Text = sprintf(['FurutaHardware: hardware harness of the Furuta pendulum (o
     'FurutaController (the same model as in FurutaSimHarness) between the rig''s IO: encoder and MT6701 drivers in models/hil/src.\n' ...
     'Start with the pendulum hanging still (its zero is taken at the first sample) and the arm in the middle of its travel.\n' ...
     'Actuator/MotorEnable = 0 forces the motor output to 0; Commands/Enable = 0 keeps the controller Idle. Tune both in Monitor & Tune.\n' ...
-    'Actuator/MaxVoltage clamps the motor voltage. The trip cuts it until MotorEnable goes to 0: trip display 1 arm angle, 2 arm speed, 3 sensor read, 4 voltage pinned (safetyTrip).\n' ...
+    'Actuator/MaxVoltage clamps the motor voltage. The trip cuts it, and re-arms once the arm is back and still and the controller idle (MotorEnable = 0 always cuts): trip display 1 arm angle, 2 arm speed, 3 sensor read, 4 voltage pinned (safetyTrip).\n' ...
     'Built by models/hil/buildFurutaHardware.m from params/furutaParams.m and params/rigHardware.m.']);
 note.Position = [20 -110 760 -30];
 note.HorizontalAlignment = "left";
