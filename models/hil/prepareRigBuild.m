@@ -9,6 +9,10 @@ function prepareRigBuild()
 %       (the path must not contain spaces)
 %     - deletes the compiled controller models in that folder, so the next
 %       build makes them again from the current params/
+%     - reloads the gains of the loaded controller models (they keep the
+%       values from when they loaded) and prints the law and gains the
+%       build puts on the board
+%     - sets MotorEnable and Enable of FurutaHardware to 0
 %     - makes the project root the current folder, where External mode
 %       finds the symbols file of the build
 %     - stops the board-discovery helpers that earlier builds left running
@@ -52,9 +56,42 @@ for name = controllers
     if isfile(cache)
         delete(cache);
     end
+    % A loaded model keeps the values its workspace had when it loaded
+    % (G = pidGains(), ...): reload them, or the build uses old gains. Run L
+    % (2026-11-21) built the design PID gains this way, not the rig gains.
+    if bdIsLoaded(name)
+        ws = get_param(name, "ModelWorkspace");
+        ws.reload;
+        if get_param(name, "Dirty") == "on"
+            save_system(name);
+        end
+    end
 end
-fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped.\n", ...
+% A run leaves MotorEnable and Enable at the values set during it, and a
+% saved 1 makes the motor live as soon as the program starts: start at 0.
+if bdIsLoaded("FurutaHardware")
+    set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
+    set_param("FurutaHardware/Commands/Enable", "Value", "false");
+    save_system("FurutaHardware");
+end
+fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0.\n", ...
     H.buildFolder, removed, stopped);
+printBuildGains();
+end
+
+function printBuildGains()
+%printBuildGains The law and gains the next build puts on the board, from the files.
+law = "?";
+if bdIsLoaded("FurutaHardware")
+    law = string(get_param("FurutaHardware/Commands/Law", "Value"));
+end
+G = pidGains();
+L = lqrGains();
+K = polePlacementGains();
+fprintf("Law on the board: %s\n", law);
+fprintf("  PID: Kp1 %.4g, Kd1 %.4g | Kp0 %.4g, Ki0 %.4g, Kd0 %.4g | uc %.3g V\n", G.Kp1, G.Kd1, G.Kp0, G.Ki0, G.Kd0, G.uc);
+fprintf("  LQR: K %s, uc %.3g V\n", mat2str(L.K, 4), L.uc);
+fprintf("  Pole placement: K %s, uc %.3g V\n", mat2str(K.K, 4), K.uc);
 end
 
 function stopped = stopDiscoveryHelpers()
