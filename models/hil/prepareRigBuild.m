@@ -12,7 +12,8 @@ function prepareRigBuild()
 %     - reloads the gains of the loaded controller models (they keep the
 %       values from when they loaded) and prints the law and gains the
 %       build puts on the board
-%     - sets MotorEnable and Enable of FurutaHardware to 0
+%     - sets MotorEnable and Enable of FurutaHardware to 0, and its COM port
+%       back to "Manually Select" (a bare number breaks External mode)
 %     - makes the project root the current folder, where External mode
 %       finds the symbols file of the build
 %     - stops the board-discovery helpers that earlier builds left running
@@ -72,6 +73,7 @@ end
 if bdIsLoaded("FurutaHardware")
     ws = get_param("FurutaHardware", "ModelWorkspace");
     ws.reload;                                   % H = rigHardware(): trip limits, pins
+    setPortChoice(H.port);
     set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
     set_param("FurutaHardware/Commands/Enable", "Value", "false");
     save_system("FurutaHardware");
@@ -79,6 +81,29 @@ end
 fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0.\n", ...
     H.buildFolder, removed, stopped);
 printBuildGains();
+end
+
+function setPortChoice(port)
+%setPortChoice The COM port as the dropdown choice "Manually Select", as buildFurutaHardware sets it.
+%   The setting can switch to "Manually Specify" with a bare number (a click on the Hardware
+%   tab, or the board missing from the port list); External mode then reads the number as the
+%   name of the symbols file and fails with "File '3' with symbols ... not found" (FP-71, and
+%   again on 2026-11-22). A build keeps the setting it was made with, so it is fixed before the build.
+cs = getActiveConfigSet("FurutaHardware");
+target = get_param(cs, "CoderTargetData");
+before = target.HostBoardConnection;
+for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
+    for source = connection + ["_port_source", "_port_source1"]
+        if isfield(target.HostBoardConnection, source)
+            target.HostBoardConnection.(source) = 'Manually Select';
+        end
+    end
+    target.HostBoardConnection.(connection + "_COMPort_select") = char(port);
+end
+if ~isequal(before, target.HostBoardConnection)
+    set_param(cs, "CoderTargetData", target);
+    fprintf("COM port setting restored to Manually Select, %s.\n", port);
+end
 end
 
 function printBuildGains()
