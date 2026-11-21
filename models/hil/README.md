@@ -11,6 +11,7 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
 | `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (simulation runs made since are skipped). The law comes from Commands/Law, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
 | `loadHardwareRun.m` | Loads a saved run with the fields of `runScenario`, so `checkRequirements` and the plots work on rig runs unchanged. `Window=[from to]` keeps part of a run |
+| `prepareRigBuild.m` | Gets MATLAB ready for a Monitor & Tune build and clears the compiled controller models, so changes in `params/` reach the board |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
 | `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer). Proven in the rig tests R1 to R4 |
 
@@ -19,8 +20,8 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 ## Running it
 
 1. Start with the **pendulum hanging still** (its zero is taken at the first sample) and the **arm in the middle of its travel** (its zero is where it stands).
-2. In MATLAB, once per session: `setenv("NoDefaultCurrentDirectoryInExePath", "")` and `Simulink.fileGenControl("set", CacheFolder=rigHardware().buildFolder, CodeGenFolder=rigHardware().buildFolder, createDir=true)`. The build fails without the first on this PC, and the build folder must not contain spaces.
-3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. Every build rebuilds the controller models (2 to 3 minutes): their parameters are compiled as tunable values, and without a forced rebuild a changed value in `params/` did not reach the board (FP-62).
+2. In MATLAB: `prepareRigBuild` — once per session **and after any change in `params/`**. It sets up the build (the build folder must not contain spaces) and clears the compiled controller models, so the build makes them again from the current parameters: they compile their parameters as tunable values, and a changed value alone does not make Simulink rebuild them (a new capture region once never reached the board, FP-62).
+3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. After `prepareRigBuild` the build takes 2 to 3 minutes.
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
 5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")`. It prints the failed reads, overruns and longest step. Later: `out = loadHardwareRun("<file name>")`, then for example `checkRequirements(out)`.
 

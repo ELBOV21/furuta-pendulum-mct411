@@ -50,14 +50,9 @@ for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
     target.HostBoardConnection.(connection + "_COMPort_select") = char(H.port);
 end
 set_param(cs, "CoderTargetData", target);
-% Rebuild the referenced controller models on every build. Their parameters
-% (P, R, G) are compiled as tunable values, and by default a referenced model
-% is rebuilt only when its structure changes: on 2026-11-21 a new capture
-% region in controlRequirements never reached the board (FP-62). R2026a
-% warns that this setting will be removed; the replacement is to inline the
-% controllers' parameters (DefaultParameterBehavior), so that a new value
-% changes their code and triggers the rebuild by itself.
-set_param(cs, "UpdateModelReferenceTargets", "Force");
+% The controller models compile their parameters (P, R, G) as tunable values,
+% so a changed value alone does not make a build rebuild them: run
+% prepareRigBuild before Monitor & Tune (FP-62).
 ws = get_param(model, "ModelWorkspace");
 ws.DataSource = "MATLAB Code";
 ws.MATLABCode = sprintf(['P = furutaParams();    %% physical values, signs, driver map\n' ...

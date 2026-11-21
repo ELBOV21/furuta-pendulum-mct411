@@ -1,0 +1,37 @@
+function prepareRigBuild()
+%prepareRigBuild Get MATLAB ready for a FurutaHardware build, with the current parameters (FP-62).
+%   prepareRigBuild() does what a Monitor & Tune session of
+%   models/hil/FurutaHardware.slx needs, once per session and again after
+%   any change in params/:
+%     - clears NoDefaultCurrentDirectoryInExePath (the build fails on the
+%       team's PC without it)
+%     - sends the generated code and caches to rigHardware().buildFolder
+%       (the path must not contain spaces)
+%     - deletes the compiled controller models in that folder, so the next
+%       build makes them again from the current params/
+%
+%   Why the last step: the controller models compile their parameters (P, R,
+%   G) as tunable values, and Simulink rebuilds a referenced model only when
+%   its structure changes. On 2026-11-21 a new capture region in
+%   controlRequirements never reached the board. Forcing every rebuild
+%   instead made External mode refuse to connect, and inlining the values
+%   stopped runScenario's per-run overrides working in simulation.
+
+H = rigHardware();
+setenv("NoDefaultCurrentDirectoryInExePath", "");
+Simulink.fileGenControl("set", CacheFolder=H.buildFolder, CodeGenFolder=H.buildFolder, createDir=true);
+controllers = ["FurutaController", "LqrController", "PidController", "PolePlacementController", "SwingUpController"];
+removed = 0;
+for name = controllers
+    target = fullfile(H.buildFolder, "slprj", "ert", name);
+    if isfolder(target)
+        rmdir(target, "s");
+        removed = removed + 1;
+    end
+    cache = fullfile(H.buildFolder, name + ".slxc");
+    if isfile(cache)
+        delete(cache);
+    end
+end
+fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared.\n", H.buildFolder, removed);
+end
