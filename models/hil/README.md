@@ -20,7 +20,7 @@ Tests: `tests/tHardwareIO.m` (the conversions).
 
 1. Start with the **pendulum hanging still** (its zero is taken at the first sample) and the **arm in the middle of its travel** (its zero is where it stands).
 2. In MATLAB, once per session: `setenv("NoDefaultCurrentDirectoryInExePath", "")` and `Simulink.fileGenControl("set", CacheFolder=rigHardware().buildFolder, CodeGenFolder=rigHardware().buildFolder, createDir=true)`. The build fails without the first on this PC, and the build folder must not contain spaces.
-3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. The first build takes a few minutes.
+3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. Every build rebuilds the controller models (2 to 3 minutes): their parameters are compiled as tunable values, and without a forced rebuild a changed value in `params/` did not reach the board (FP-62).
 4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
 5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")`. It prints the failed reads, overruns and longest step. Later: `out = loadHardwareRun("<file name>")`, then for example `checkRequirements(out)`.
 
