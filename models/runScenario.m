@@ -33,6 +33,8 @@ function out = runScenario(scenario, opts)
 %     ControllerP   parameter struct for FurutaController only (default: its
 %                   own furutaParams()), for example another velocity filter
 %                   cutoff (FP-72)
+%     SwingUpGains  struct of swing-up knobs (params/swingUpGains.m), set as
+%                   G in SwingUpController for this run only (FP-64)
 %     Theta1Offset  rad, zero error added to the pendulum reading (default 0):
 %                   the rig reads about -1 deg when truly upright (FP-62)
 %     PlantP        parameter struct for the plant only (default: the plant's
@@ -64,6 +66,7 @@ arguments
     opts.CaptureRegion double = []
     opts.ControllerP struct = struct([])
     opts.Theta1Offset (1,1) double = 0
+    opts.SwingUpGains struct = struct([])
 end
 
 harness = "FurutaSimHarness";
@@ -91,6 +94,9 @@ end
 if ~isempty(opts.Gains)
     in = setVariable(in, "G", opts.Gains, Workspace=string(opts.Law) + "Controller");
 end
+if ~isempty(opts.SwingUpGains)
+    in = setVariable(in, "G", opts.SwingUpGains, Workspace="SwingUpController");
+end
 if ~isempty(opts.ControllerP)
     in = setVariable(in, "P", opts.ControllerP, Workspace="FurutaController");
 end
@@ -98,6 +104,9 @@ if ~isempty(opts.CaptureRegion)
     R = controlRequirements();
     R.captureTheta1 = opts.CaptureRegion(1);
     R.captureDtheta1 = opts.CaptureRegion(2);
+    if numel(opts.CaptureRegion) >= 3
+        R.captureDtheta0 = opts.CaptureRegion(3);   % arm speed limit of the hand-over (FP-64)
+    end
     in = setVariable(in, "R", R, Workspace="FurutaController");
 end
 in = setModelParameter(in, StopTime=string(opts.StopTime));

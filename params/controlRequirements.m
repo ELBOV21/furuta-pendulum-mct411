@@ -29,6 +29,9 @@ R.theta0Drift = deg2rad(5);            % rad, largest |theta0| once settled
 %% Capture region: where the supervisor hands over from swing-up to balancing
 R.captureTheta1 = deg2rad(20);         % rad, |theta1| below this
 R.captureDtheta1 = 3;                  % rad/s, and |dtheta1| below this (confirm with the LQR)
+R.captureDtheta0 = 3;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
+                                       % arm at 5.3 rad/s swung it to 136 deg before the balance law
+                                       % stopped it (backlash plant, FP-64)
 R.fallTheta1 = deg2rad(30);            % rad, once balancing, the supervisor gives up only past this
                                        % |theta1|, whatever the speed: without this hysteresis the
                                        % rig's shake (|dtheta1| to 5 rad/s near upright) switched the
