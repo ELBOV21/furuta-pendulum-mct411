@@ -34,7 +34,10 @@ function out = runScenario(scenario, opts)
 %                   own furutaParams()), for example another velocity filter
 %                   cutoff (FP-72)
 %     SwingUpGains  struct of swing-up knobs (params/swingUpGains.m), set as
-%                   G in SwingUpController for this run only (FP-64)
+%                   G in SwingUpController and FurutaController (the Recover
+%                   knobs) for this run only (FP-64, FP-66)
+%     Requirements  struct of controlRequirements fields to change for this
+%                   run, for example struct(captureTheta0=pi) (FP-66)
 %     Theta1Offset  rad, zero error added to the pendulum reading (default 0):
 %                   the rig reads about -1 deg when truly upright (FP-62)
 %     PlantP        parameter struct for the plant only (default: the plant's
@@ -67,6 +70,7 @@ arguments
     opts.ControllerP struct = struct([])
     opts.Theta1Offset (1,1) double = 0
     opts.SwingUpGains struct = struct([])
+    opts.Requirements struct = struct([])
 end
 
 harness = "FurutaSimHarness";
@@ -96,16 +100,22 @@ if ~isempty(opts.Gains)
 end
 if ~isempty(opts.SwingUpGains)
     in = setVariable(in, "G", opts.SwingUpGains, Workspace="SwingUpController");
+    in = setVariable(in, "G", opts.SwingUpGains, Workspace="FurutaController");   % the Recover knobs
 end
 if ~isempty(opts.ControllerP)
     in = setVariable(in, "P", opts.ControllerP, Workspace="FurutaController");
 end
-if ~isempty(opts.CaptureRegion)
+if ~isempty(opts.CaptureRegion) || ~isempty(opts.Requirements)
     R = controlRequirements();
-    R.captureTheta1 = opts.CaptureRegion(1);
-    R.captureDtheta1 = opts.CaptureRegion(2);
-    if numel(opts.CaptureRegion) >= 3
-        R.captureDtheta0 = opts.CaptureRegion(3);   % arm speed limit of the hand-over (FP-64)
+    if ~isempty(opts.CaptureRegion)
+        R.captureTheta1 = opts.CaptureRegion(1);
+        R.captureDtheta1 = opts.CaptureRegion(2);
+        if numel(opts.CaptureRegion) >= 3
+            R.captureDtheta0 = opts.CaptureRegion(3);   % arm speed limit of the hand-over (FP-64)
+        end
+    end
+    for name = string(fieldnames(opts.Requirements))'
+        R.(name) = opts.Requirements.(name);
     end
     in = setVariable(in, "R", R, Workspace="FurutaController");
 end

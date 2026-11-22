@@ -133,9 +133,13 @@ fprintf("  Pole placement: K %s, uc %.3g V\n", mat2str(K.K, 4), K.uc);
 S = swingUpGains();
 R = controlRequirements();
 H = rigHardware();
-fprintf("  Swing-up: aPump %g, aKick %g, wc %g, e0 %g, uMax %g V | capture %.0f deg, %.1f rad/s, arm %.1f rad/s\n", ...
-    S.aPump, S.aKick, S.wc, S.e0, S.uMax, rad2deg(R.captureTheta1), R.captureDtheta1, R.captureDtheta0);
-fprintf("  Trips: arm %.0f deg, arm speed %.0f rad/s for %.2f s\n", rad2deg(H.io.tripArmLimit), H.io.tripArmSpeed, H.io.tripSpeedTime);
+fprintf("  Swing-up: aPump %g, aKick %g, wc %g, e0 %g, uMax %g V | capture %.0f deg, %.1f rad/s, arm within %.0f deg and %.1f rad/s\n", ...
+    S.aPump, S.aKick, S.wc, S.e0, S.uMax, rad2deg(R.captureTheta1), R.captureDtheta1, rad2deg(R.captureTheta0), R.captureDtheta0);
+T = armTrimGains();
+fprintf("  Recover: when the arm would stop past %.0f deg, back to %.0f deg (w %g, z %g) | arm integral of LQR and pole placement: Ki0 %g\n", ...
+    rad2deg(R.recoverTheta0), rad2deg(R.recoverDoneTheta0), S.wRecover, S.zRecover, T.Ki0);
+fprintf("  Trips: arm %.0f deg, arm speed %.0f rad/s for %.2f s | re-arm after %g s still, asking at most %g V\n", ...
+    rad2deg(H.io.tripArmLimit), H.io.tripArmSpeed, H.io.tripSpeedTime, H.io.rearmTime, H.io.rearmVoltage);
 end
 
 function stopped = stopDiscoveryHelpers()

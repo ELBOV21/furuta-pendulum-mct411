@@ -16,12 +16,9 @@ function [u, e] = swingUpLaw(xHat, theta0Ref, G, P)
 %   (full push until the energy nears its target G.e0, then fading; past the
 %   target it brakes; a weak spring and damper keep the arm near the centre),
 %   and from rest, where there is no swing to pump, kicks with G.aKick.
-%   The acceleration becomes a voltage through the identified motor:
-%     kU*u = alpha*a + (b0 + kB)*dtheta0 + friction,   u += uDrop*direction
-%   where the friction is the breakaway Ts0 in the direction of a while the
-%   arm is still (|dtheta0| below about G.wStick) and the running Tc0 in the
-%   direction of motion once it moves; uDrop is the brush drop plus the
-%   driver loss. Limited to +-G.uMax. Used by models/controllers/SwingUpController.slx.
+%   The acceleration becomes a voltage through the identified motor
+%   (armVoltage), limited to +-G.uMax. Used by
+%   models/controllers/SwingUpController.slx.
 
 theta0 = xHat(1);
 theta1 = xHat(2);
@@ -36,12 +33,5 @@ else
     a = -G.aPump*push*tanh(cos(theta1)*dtheta1/G.wSign);
 end
 a = a - G.wc^2*(theta0 - theta0Ref) - 2*G.zc*G.wc*dtheta0;
-% friction to overcome: while the arm is nearly still the breakaway Ts0 in the
-% direction of the commanded acceleration, fading to the running Tc0 once it moves
-still = exp(-(dtheta0/G.wStick)^2);
-direction = still*tanh(a/G.aSign) + (1 - still)*tanh(dtheta0/G.wFric);
-friction = (still*P.Ts0 + (1 - still)*P.Tc0)*direction;
-torque = P.alpha*a + (P.b0 + P.kB)*dtheta0 + friction;
-u = torque/P.kU + G.uDrop*direction;           % plus the brush drop and the driver loss
-u = min(max(u, -G.uMax), G.uMax);
+u = armVoltage(a, dtheta0, G.uMax, G, P);
 end
