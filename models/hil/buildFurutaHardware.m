@@ -6,8 +6,11 @@ function buildFurutaHardware()
 %     Sensors     counts to radians: theta0 with the encoder sign, theta1
 %                 from the pendulum raw angle with "hanging at start" = pi,
 %                 wrapped to (-pi, pi] as the conventions require
-%     Commands    Enable, SwingUp, Law, Theta0Ref: constants to tune in
+%     Commands    Enable, SwingUp, Law, Theta0RefDeg: constants to tune in
 %                 Monitor & Tune (Enable starts at 0)
+%     CONTROL PANEL  dashboard switches, radio buttons, knob and slider bound
+%                 to those constants and to Actuator/MotorEnable and
+%                 MaxVoltage, plus mode and trip lamps and angle gauges (FP-66)
 %     Actuator    volts to PWM duty and DIR pin, through the inverse of the
 %                 measured driver map; MotorEnable = 0 forces the output to 0
 %   Settings come from params/furutaParams.m and params/rigHardware.m; run
@@ -161,15 +164,21 @@ delete_line(c, "In1/1", "Out1/1");
 delete_block(c + "/In1");
 set_param(c + "/Out1", Name="commands", Position=[480 113 510 127]);
 values = ["Enable", "false", "boolean"; "SwingUp", "false", "boolean"; ...
-    "Law", "ControlLaw.Lqr", "Enum: ControlLaw"; "Theta0Ref", "0", "double"];
+    "Law", "ControlLaw.Lqr", "Enum: ControlLaw"; "Theta0RefDeg", "0", "double"];
 signal = ["enable", "swingUp", "law", "theta0Ref"];
 add_block("simulink/Signal Routing/Bus Creator", c + "/Pack", Position=[360 40 365 200], Inputs="4", ...
     OutDataTypeStr="Bus: CommandBus", NonVirtualBus="on");
 for k = 1:4
     add_block("simulink/Sources/Constant", c + "/" + values(k, 1), Position=[60 30 + 45*k 180 55 + 45*k], ...
         Value=values(k, 2), OutDataTypeStr=values(k, 3), SampleTime="Ts");
+end
+for k = 1:3
     set_param(add_line(c, values(k, 1) + "/1", "Pack/" + k, autorouting="smart"), Name=signal(k));
 end
+% the arm target is set in degrees on the panel; the controller takes radians
+add_block("simulink/Math Operations/Gain", c + "/ToRadians", Gain="pi/180", Position=[230 205 270 225]);
+add_line(c, "Theta0RefDeg/1", "ToRadians/1", autorouting="smart");
+set_param(add_line(c, "ToRadians/1", "Pack/4", autorouting="smart"), Name="theta0Ref");
 add_line(c, "Pack/1", "commands/1", autorouting="smart");
 
 %% Controller: the same model the simulation harness runs
@@ -263,17 +272,84 @@ for k = 1:size(show, 1)
     add_line(model, show{k, 2} + "Hold/1", show{k, 2} + "/1", autorouting="smart");
 end
 
+addControlPanel(model, H);
+
 note = Simulink.Annotation(model + "/about");
 note.Text = sprintf(['FurutaHardware: hardware harness of the Furuta pendulum (owner: role A, FP-71)\n' ...
     'FurutaController (the same model as in FurutaSimHarness) between the rig''s IO: encoder and MT6701 drivers in models/hil/src.\n' ...
     'Start with the pendulum hanging still (its zero is taken at the first sample) and the arm in the middle of its travel.\n' ...
-    'Actuator/MotorEnable = 0 forces the motor output to 0; Commands/Enable = 0 keeps the controller Idle. Tune both in Monitor & Tune.\n' ...
-    'Actuator/MaxVoltage clamps the motor voltage. The trip cuts it, and re-arms once the arm is back and still and the controller idle (MotorEnable = 0 always cuts): trip display 1 arm angle, 2 arm speed, 3 sensor read, 4 voltage pinned (safetyTrip).\n' ...
+    'Operate it from the CONTROL PANEL above in Monitor & Tune: MOTOR off forces the motor output to 0; ENABLE off keeps the controller Idle; SWING-UP lets it swing the pendulum up.\n' ...
+    'MAX VOLTAGE clamps the motor voltage. The trip cuts it and re-arms by itself once the arm is still and the request gentle (MOTOR off always cuts): TRIP 1 arm angle, 2 arm speed, 3 sensor read, 4 voltage pinned (safetyTrip).\n' ...
     'Built by models/hil/buildFurutaHardware.m from params/furutaParams.m and params/rigHardware.m.']);
 note.Position = [20 -110 760 -30];
 note.HorizontalAlignment = "left";
 save_system(model, file);
 fprintf("Saved %s\n", file);
+end
+
+function addControlPanel(model, H)
+%addControlPanel Dashboard blocks to run the rig with clicks in Monitor & Tune (FP-66).
+%   Switches, radio buttons, a knob and a slider are bound to the Value of the
+%   Constant blocks in Commands and Actuator, so a click tunes them as typing
+%   did; the lamp, displays and gauges show the held (statsTs) signals.
+top = -470;                                     % above the "about" note
+add_block("built-in/Area", model + "/CONTROL PANEL", Position=[20 top 1060 -120], ...
+    BackgroundColor="[0.93, 0.95, 0.98]", FontSize="14");
+
+% operator controls, left to right in the order of a run
+row = top + 50;
+control(model, "MOTOR", "Toggle Switch", "Actuator/MotorEnable", [40 row 120 row + 80]);
+control(model, "ENABLE", "Toggle Switch", "Commands/Enable", [150 row 230 row + 80]);
+control(model, "SWING-UP", "Toggle Switch", "Commands/SwingUp", [260 row 340 row + 80]);
+law = control(model, "LAW", "Radio Button", "Commands/Law", [380 row 540 row + 90]);
+set_param(law, UseEnumeratedDataType="on", EnumeratedDataType="ControlLaw", ButtonGroupName="Balance law");
+knob = control(model, "MAX VOLTAGE (V)", "Knob", "Actuator/MaxVoltage", [580 row 680 row + 90]);
+set_param(knob, Limits=[0 1 11]);
+slider = control(model, "ARM TARGET (deg)", "Slider", "Commands/Theta0RefDeg", [720 row + 20 1000 row + 70]);
+set_param(slider, Limits=[-45 15 45]);
+
+% what the rig is doing
+row = top + 170;
+monitor(model, "MODE", "Display", "modeHold", [40 row 200 row + 40]);
+modeLamp = monitor(model, "MODE COLOUR", "Lamp", "modeHold", [220 row 260 row + 40]);
+set_param(modeLamp, StateColors=struct(Value={0, 1, 2, 3, 4}, ...
+    Color={[0.6 0.6 0.6], [1 0.6 0], [0 0.75 0], [0.9 0 0], [0.2 0.4 1]}));   % Idle, SwingUp, Stabilize, SafeStop, Recover
+monitor(model, "TRIP", "Display", "tripHold", [300 row 380 row + 40]);
+tripLamp = monitor(model, "TRIP LAMP", "Lamp", "tripHold", [400 row 440 row + 40]);
+set_param(tripLamp, StateColors=struct(Value={0, 1, 2, 3, 4}, ...
+    Color={[0 0.75 0], [0.9 0 0], [0.9 0 0], [0.9 0 0], [0.9 0 0]}));        % green: armed; red: tripped
+limit = rad2deg(H.io.tripArmLimit);
+arm = monitor(model, "ARM (deg)", "Gauge", "theta0_degHold", [600 row 760 row + 150]);
+set_param(arm, Limits=[-180 30 180], ScaleColors=struct(Min={-180, limit}, Max={-limit, 180}, Color={[0.9 0 0], [0.9 0 0]}));
+pendulum = monitor(model, "PENDULUM (deg)", "Gauge", "theta1_degHold", [820 row 980 row + 150]);
+set_param(pendulum, Limits=[-180 30 180], ScaleColors=struct(Min=-12, Max=12, Color=[0 0.75 0]));   % capture region
+end
+
+function block = control(model, name, type, target, position)
+%control A dashboard control bound to the Value of a Constant block.
+block = model + "/" + name;
+add_block("simulink_hmi_blocks/" + type, block, Position=position);
+binding = Simulink.HMI.ParamSourceInfo;
+binding.BlockPath = Simulink.BlockPath(char(model + "/" + target));
+binding.ParamName = 'Value';
+set_param(block, Binding=binding);
+showName(block);
+end
+
+function showName(block)
+% the block name ("MOTOR") under the block instead of the binding ("MotorEnable:Value")
+set_param(block, LabelPosition="Hide", ShowName="on");
+end
+
+function block = monitor(model, name, type, source, position)
+%monitor A dashboard display bound to output 1 of a block of the model.
+block = model + "/" + name;
+add_block("simulink_hmi_blocks/" + type, block, Position=position);
+binding = Simulink.HMI.SignalSpecification;
+binding.BlockPath = Simulink.BlockPath(char(model + "/" + source));
+binding.OutputPortIndex = 1;
+set_param(block, Binding=binding);
+showName(block);
 end
 
 function fcn(path, position, lines, parameters, outputType, nonTunable)
