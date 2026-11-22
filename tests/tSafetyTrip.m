@@ -68,7 +68,7 @@ classdef tSafetyTrip < matlab.unittest.TestCase
         end
 
         function motorEnableZeroClearsATrip(testCase)
-            [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());          % arm past the limit
+            [~, state] = testCase.step(1, testCase.pastArmLimit(), 0, 0, 4, 1, safetyTrip());   % arm past the limit
             [u, state] = testCase.step(1, 0, 0, 0, 4, 1, state);                 % arm back, still asking: still cut
             testCase.verifyEqual([u, state.code], [0, 1]);
             [u, state] = testCase.step(1, 0, 0, 0, 4, 0, state);                 % MotorEnable = 0
@@ -89,7 +89,7 @@ classdef tSafetyTrip < matlab.unittest.TestCase
 
         function rearmsWhenSafeForRearmTime(testCase)
             io = testCase.io;
-            [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());          % trip 1
+            [~, state] = testCase.step(1, testCase.pastArmLimit(), 0, 0, 4, 1, safetyTrip());   % trip 1
             quiet = round(io.rearmTime/testCase.Ts);
             for k = 1:quiet - 1                                                  % pendulum fallen: 0 V asked, arm still
                 [u, state] = testCase.step(0, 0.5, 0, 0, 4, 1, state);
@@ -108,7 +108,7 @@ classdef tSafetyTrip < matlab.unittest.TestCase
                 [0 0 1.01*io.rearmSpeed], "arm still moving"};
             for c = 1:size(cases, 1)
                 v = cases{c, 1};
-                [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());
+                [~, state] = testCase.step(1, testCase.pastArmLimit(), 0, 0, 4, 1, safetyTrip());
                 for k = 1:steps
                     [u, state] = testCase.step(v(1), v(2), v(3), 0, 4, 1, state);
                 end
@@ -145,6 +145,12 @@ classdef tSafetyTrip < matlab.unittest.TestCase
         function [u, state] = step(testCase, u, theta0, dtheta0, failedReads, maxVoltage, motorEnable, state)
             [u, state] = safetyTrip(u, theta0, dtheta0, failedReads, maxVoltage, motorEnable, state, ...
                 testCase.io, testCase.Ts);
+        end
+
+        function theta0 = pastArmLimit(testCase)
+            % An arm angle just past the trip limit, but inside the 150 deg soft limit.
+            % A fixed 2 rad stopped tripping when the limit went to 120 deg (FP-64).
+            theta0 = 1.01*testCase.io.tripArmLimit;
         end
     end
 end
