@@ -32,6 +32,17 @@ H.io.i2cHz = 400000;               % Hz
 H.io.i2cTimeoutMs = 2;             % ms, longest wait for one read
 H.io.glitchCounts = 2000;          % counts in one sample: 44 deg in 5 ms is not physical
 
+% Safety trip in the harness (models/hil/safetyTrip.m), for the first motor runs (FP-74).
+% Not the emergency stop: keep a hand on the 12 V switch until FP-58/FP-60 add it.
+H.io.maxVoltageStart = 4;          % V, the MaxVoltage clamp the harness starts with; tune it
+                                   % up in Monitor & Tune once the balance is proven. In simulation
+                                   % the LQR holds starts up to 3 deg and taps up to 1.5 rad/s at 4 V
+H.io.tripArmLimit = deg2rad(90);   % rad, arm angle; balancing and taps stay below 22 deg at 4 V
+H.io.tripArmSpeed = 6;             % rad/s, arm speed; taps reach 2.7 rad/s. Above the 3.6 rad/s
+                                   % the arm can reach at 4 V: it guards higher clamps
+H.io.tripPinnedTime = 0.5;         % s, voltage at the clamp without a break; taps pin it 0.08 s
+                                   % at most. A runaway (wrong sign, arm stuck) pins it for good
+
 % Health displays
 H.io.overrunGapUs = 5500;         % us, a step that starts later than this after the previous
                                    % one counts as an overrun (Ts = 5 ms plus 10 %)

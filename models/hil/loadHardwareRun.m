@@ -10,16 +10,17 @@ function out = loadHardwareRun(file, opts)
 %     settings        scenario (the test name), law, plant = "hardware",
 %                     x0, stopTime, quantisation/driver/stickSlip = true (the
 %                     rig has them all), gains
-%   and one more field, hardware: the step gaps, health counters, note,
-%   git commit, file and the parameters that were saved with the run.
+%   and one more field, hardware: the step gaps, the voltage that reached
+%   the driver (uMotor) and the trip code, health counters, note, git
+%   commit, file and the parameters that were saved with the run.
 %   file is a path, or a name in the project's data folder.
 %
 %   Name-value options:
 %     Window  [from to] in s: keep only that part of the run, with the time
 %             starting again at 0 (for example to skip a disturbed start)
 %
-%   Runs saved before a field was logged (gapUs, saturated, overruns) give
-%   NaN for it.
+%   Runs saved before a field was logged (gapUs, saturated, overruns,
+%   uMotor, trip) give NaN for it.
 %
 %   Example: the requirements on a balance run, from its fifth second
 %     out = loadHardwareRun("2026-11-25_lqr_balance_run1.mat", Window=[5 Inf]);
@@ -59,7 +60,7 @@ if numel(parts) < 4
 end
 out.settings = struct(scenario=string(test), law=run.controlLaw, plant="hardware", ...
     x0=out.x(1, :)', stopTime=t(end), quantisation=true, driver=true, stickSlip=true, gains=run.gains);
-out.hardware = struct(gapUs=run.gapUs(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
+out.hardware = struct(gapUs=run.gapUs(keep), uMotor=run.uMotor(keep), trip=run.trip(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
     overruns=run.overruns, law=string(run.law), note=string(run.note), gitCommit=string(run.gitCommit), ...
     gitDirty=run.gitDirty, recorded=run.recorded, params=run.params, file=string(file), window=opts.Window);
 end
@@ -67,7 +68,7 @@ end
 function run = fillMissing(run)
 % Runs from before a field existed (the FP-71 run, the FP-72 runs).
 n = numel(run.t);
-for name = ["saturated", "gapUs"]
+for name = ["saturated", "gapUs", "uMotor", "trip"]
     if ~isfield(run, name)
         run.(name) = NaN(n, 1);
     end

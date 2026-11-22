@@ -19,6 +19,20 @@ classdef tHardwareIO < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function pendulumSignFollowsTheMechanics(testCase)
+            % The FP-71 run, recorded with encoderSignPendulum = +1, has the
+            % hanging pendulum accelerating against the model's sign when
+            % the arm is turned (FP-74): the sign in params must be the
+            % opposite of the one it was recorded with
+            run = load(fullfile(currentProject().RootFolder, "data", ...
+                "2026-11-20_lqr_motoroff_run1.mat")).run;
+            recordedSign = 1;
+            coupling = armPendulumCoupling(run, testCase.P);
+            testCase.verifyLessThan(coupling.correlation, -0.5);
+            expectedSign = recordedSign*(2*coupling.signsAgree - 1);
+            testCase.verifyEqual(testCase.P.encoderSignPendulum, expectedSign);
+        end
+
         function hangingReadsPi(testCase)
             [theta0, theta1] = countsToAngles(0, 2882, 2882, testCase.P);
             testCase.verifyEqual(theta0, 0);

@@ -178,20 +178,47 @@ a = b("Actuator");
 add_block("simulink/Ports & Subsystems/Subsystem", a, Position=[580 90 740 150], BackgroundColor="gray");
 delete_line(a, "In1/1", "Out1/1");
 set_param(a + "/In1", Name="u", Position=[30 63 60 77]);
-delete_block(a + "/Out1");
-add_block("simulink/Sources/Constant", a + "/MotorEnable", Position=[40 120 120 140], Value="0", ...
+set_param(a + "/Out1", Name="uMotor", Position=[760 213 790 227]);
+add_block("simulink/Sources/In1", a + "/status", Position=[30 163 60 177]);
+add_block("simulink/Sources/In1", a + "/failedReads", Position=[30 213 60 227]);
+add_block("simulink/Sinks/Out1", a + "/trip", Position=[760 263 790 277]);
+add_block("simulink/Signal Routing/Bus Selector", a + "/State", Position=[100 160 105 180], OutputSignals="xHat");
+add_block("simulink/Sources/Constant", a + "/MotorEnable", Position=[40 290 120 310], Value="0", ...
     SampleTime="Ts");
-fcn(a + "/VoltsToPwm", [180 50 360 150], [
+add_block("simulink/Sources/Constant", a + "/MaxVoltage", Position=[40 250 120 270], ...
+    Value=string(H.io.maxVoltageStart), SampleTime="Ts");   % V, tune it in Monitor & Tune
+% The software trip, independent of the controller (safetyTrip, FP-74)
+fcn(a + "/Trip", [180 160 360 300], [
+    "function [uMotor, tripCode] = trip(u, xHat, failedReads, maxVoltage, motorEnable, io, Ts)"
+    "% Clamps u to +-maxVoltage and cuts it (latched) if the arm goes too far or"
+    "% too fast, a sensor read fails or the voltage stays pinned; MotorEnable = 0"
+    "% clears the trip (safetyTrip)."
+    "persistent state"
+    "if isempty(state)"
+    "    state = safetyTrip();"
+    "end"
+    "[uMotor, state] = safetyTrip(u, xHat(1), xHat(3), double(failedReads), maxVoltage, motorEnable, state, io, Ts);"
+    "tripCode = state.code;"
+    "end"], ["io", "Ts"]);
+add_line(a, "u/1", "Trip/1", autorouting="smart");
+add_line(a, "status/1", "State/1", autorouting="smart");
+add_line(a, "State/1", "Trip/2", autorouting="smart");
+add_line(a, "failedReads/1", "Trip/3", autorouting="smart");
+add_line(a, "MaxVoltage/1", "Trip/4", autorouting="smart");
+add_line(a, "MotorEnable/1", "Trip/5", autorouting="smart");
+set_param(add_line(a, "Trip/1", "uMotor/1", autorouting="smart"), Name="uMotor");
+set_param(add_line(a, "Trip/2", "trip/1", autorouting="smart"), Name="tripCode");
+fcn(a + "/VoltsToPwm", [460 50 600 150], [
     "function [pwmByte, dirPin] = toPwm(u, motorEnable, P)"
     "% Inverse driver map; MotorEnable = 0 forces the output to 0 (voltsToPwm)."
     "[pwmByte, dirPin] = voltsToPwm(u, motorEnable, P);"
     "end"], "P", "uint8");
-add_line(a, "u/1", "VoltsToPwm/1", autorouting="smart");
+add_line(a, "Trip/1", "VoltsToPwm/1", autorouting="smart");
 add_line(a, "MotorEnable/1", "VoltsToPwm/2", autorouting="smart");
-add_block("arduinolib/PWM", a + "/PWM_to_MD10C", Position=[460 50 540 90]);
+add_block("arduinolib/PWM", a + "/PWM_to_MD10C", Position=[680 50 760 90]);
 setPin(a + "/PWM_to_MD10C", H.io.pwmPin);
 setPwmFrequency(a + "/PWM_to_MD10C", H.io.pwmFrequency);
-add_block("arduinolib/Digital Output", a + "/DIR_to_MD10C", Position=[460 120 540 160]);
+add_block("arduinolib/Digital Output", a + "/DIR_to_MD10C", Position=[680 120 760 160]);
 setPin(a + "/DIR_to_MD10C", H.io.dirPin);
 set_param(add_line(a, "VoltsToPwm/1", "PWM_to_MD10C/1", autorouting="smart"), Name="pwmByte");
 set_param(add_line(a, "VoltsToPwm/2", "DIR_to_MD10C/1", autorouting="smart"), Name="dirPin");
@@ -200,6 +227,10 @@ set_param(add_line(a, "VoltsToPwm/2", "DIR_to_MD10C/1", autorouting="smart"), Na
 set_param(add_line(model, "Sensors/1", "Controller/1", autorouting="smart"), Name="sensors");
 set_param(add_line(model, "Commands/1", "Controller/2", autorouting="smart"), Name="commands");
 set_param(add_line(model, "Controller/1", "Actuator/1", autorouting="smart"), Name="u");
+set_param(add_line(model, "Controller/2", "Actuator/2", autorouting="smart"), Name="status");
+add_line(model, "Sensors/2", "Actuator/3", autorouting="smart");
+logLine(model, "Actuator", 1, "uMotor");   % what reached the driver: clamped, 0 when tripped (FP-74)
+logLine(model, "Actuator", 2, "trip");
 logLine(model, "Controller", 1, "u");
 logLine(model, "Controller", 2, "status");
 logLine(model, "Sensors", 1, "sensors");
@@ -211,7 +242,7 @@ add_line(model, "Sensors/1", "Angles/1", autorouting="smart");
 add_block("simulink/Signal Routing/Bus Selector", b("Mode"), Position=[580 230 585 250], OutputSignals="mode");
 add_line(model, "Controller/2", "Mode/1", autorouting="smart");
 show = {"Angles/1", "theta0_deg", "180/pi"; "Angles/2", "theta1_deg", "180/pi"; ...
-    "Sensors/2", "failedReads", ""; "Sensors/3", "peakGapUs", ""; "Sensors/4", "overruns", ""; "Mode/1", "mode", ""};
+    "Sensors/2", "failedReads", ""; "Sensors/3", "peakGapUs", ""; "Sensors/4", "overruns", ""; "Mode/1", "mode", ""; "Actuator/2", "trip", ""};
 for k = 1:size(show, 1)
     y = 300 + 60*(k - 1);
     hold = b(show{k, 2} + "Hold");
@@ -233,6 +264,7 @@ note.Text = sprintf(['FurutaHardware: hardware harness of the Furuta pendulum (o
     'FurutaController (the same model as in FurutaSimHarness) between the rig''s IO: encoder and MT6701 drivers in models/hil/src.\n' ...
     'Start with the pendulum hanging still (its zero is taken at the first sample) and the arm in the middle of its travel.\n' ...
     'Actuator/MotorEnable = 0 forces the motor output to 0; Commands/Enable = 0 keeps the controller Idle. Tune both in Monitor & Tune.\n' ...
+    'Actuator/MaxVoltage clamps the motor voltage. The trip cuts it until MotorEnable goes to 0: trip display 1 arm angle, 2 arm speed, 3 sensor read, 4 voltage pinned (safetyTrip).\n' ...
     'Built by models/hil/buildFurutaHardware.m from params/furutaParams.m and params/rigHardware.m.']);
 note.Position = [20 -110 760 -30];
 note.HorizontalAlignment = "left";

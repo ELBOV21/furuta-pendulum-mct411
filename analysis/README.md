@@ -11,6 +11,8 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | `fitArmStep.m` | Arm inertia and viscous friction from six voltage steps; writes `fp61-arm-step-fit.png` |
 | `pendulumFreeSwing.m` | Live script: pendulum inertia and bearing friction from free swings (uses `fitFreeSwing.m`, `fitSwingFriction.m`) |
 
+## Hardware (FP-71, FP-74)
+=======
 ## Controller design (FP-47, FP-48, FP-49)
 
 | File | What it does |
@@ -22,8 +24,10 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 
 ## Hardware (FP-71)
 
+
 | File | What it does |
 |---|---|
+| `armPendulumCoupling.m` | The decisive pendulum sign check: how the hanging pendulum accelerates when the arm is turned, against the model's sign (FP-74) |
 | `hardwareSignCheck.m` | Sign check of the first hardware run with the motor off: the LQR voltage against the pendulum lean; writes `fp71-sign-check.png` |
 
 ## Velocity estimate (FP-72, FP-107)
