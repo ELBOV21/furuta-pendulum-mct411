@@ -57,9 +57,10 @@ run.gateOpen = at("status.gateOpen");
 run.gapUs = at("gapUs");
 run.uMotor = at("uMotor");
 run.trip = at("trip");
-run.failedReads = last("failedReadsHold:1");
-run.peakGapUs = last("peakGapUsHold:1");
-run.overruns = last("overrunsHold:1");
+% logged by name since FP-66 (Monitoring subsystem); before, the Display blocks gave "<name>Hold:1"
+run.failedReads = max(last("failedReads"), last("failedReadsHold:1"), "omitnan");
+run.peakGapUs = max(last("peakGapUs"), last("peakGapUsHold:1"), "omitnan");
+run.overruns = max(last("overruns"), last("overrunsHold:1"), "omitnan");
 
 run.controlLaw = commandedLaw();
 run.law = opts.Law;
