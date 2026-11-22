@@ -36,6 +36,16 @@ P.Tc0 = 0.039;                     % N*m, running Coulomb friction (identified, 
 P.Ts0 = 0.19;                      % N*m, breakaway friction from rest (identified, one run per direction)
 P.stickBand = 0.01;                % rad/s, arm counts as stopped below this speed in the
                                    % stick-slip friction model (simulation setting)
+% Gearbox backlash (FP-62), used when the analytic plant runs with backlash = 1. The arm encoder
+% is the motor's, so it reads the motor side; the arm side follows through a gap.
+P.backlash = deg2rad(2);           % rad, total play at the arm (measured by hand, 2026-11-20, about)
+P.Jarm = 1.2e-4;                   % kg*m^2, arm without the rotor (estimate: CAD arm box 6.1e-5 plus
+                                   % the hub and the sensor board at the tip); the rest of J0 is the
+                                   % rotor through the gearbox, 98 % of it
+P.Jmotor = P.J0 - P.Jarm;          % kg*m^2, rotor and gears through the gearbox, at the arm side
+P.gearStiffness = 83;              % N*m/rad, tooth contact once the play is taken up (simulation
+                                   % setting: 100 Hz with the arm and pendulum on it)
+P.gearDamping = 0.13;              % N*m*s/rad, contact damping (simulation setting, about 0.5 of critical)
 P.armBox = [0.105 0.030 0.012];    % m, arm drawn as a box in the Simscape plant: length,
                                    % width, height (CAD: 70 mm in front of the motor axis,
                                    % 35 mm behind it)

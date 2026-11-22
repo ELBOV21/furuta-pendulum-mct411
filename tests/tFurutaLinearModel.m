@@ -48,12 +48,14 @@ classdef tFurutaLinearModel < matlab.unittest.TestCase
             testCase.addTeardown(@close_system, model, 0);
             io = [linio(model + "/u", 1, "input"), linio(model + "/Plant", 1, "openoutput")];
             op = operpoint(model);
-            op.States(1).x = [0; equilibriumAngle(equilibrium); 0; 0];
-            settings = struct(Name={"P.Vb", "stickSlip"}, Value={0, 0});
+            % The plant integrates [x; thetaM; omegaM]; without backlash the
+            % motor states only follow the arm, so the first four are the model
+            op.States(1).x = [0; equilibriumAngle(equilibrium); 0; 0; 0; 0];
+            settings = struct(Name={"P.Vb", "stickSlip", "backlash"}, Value={0, 0, 0});
             sysSimulink = linearize(model, io, op, settings);
             sys = furutaLinearModel(testCase.P, equilibrium);
-            testCase.verifyEqual(sysSimulink.A, sys.A, AbsTol=1e-6);
-            testCase.verifyEqual(sysSimulink.B, sys.B, AbsTol=1e-6);
+            testCase.verifyEqual(sysSimulink.A(1:4, 1:4), sys.A, AbsTol=1e-6);
+            testCase.verifyEqual(sysSimulink.B(1:4), sys.B, AbsTol=1e-6);
         end
 
         function armAngleDoesNotMatter(testCase, equilibrium)

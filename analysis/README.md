@@ -11,8 +11,6 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | `fitArmStep.m` | Arm inertia and viscous friction from six voltage steps; writes `fp61-arm-step-fit.png` |
 | `pendulumFreeSwing.m` | Live script: pendulum inertia and bearing friction from free swings (uses `fitFreeSwing.m`, `fitSwingFriction.m`) |
 
-## Hardware (FP-71, FP-74)
-=======
 ## Controller design (FP-47, FP-48, FP-49)
 
 | File | What it does |
@@ -22,8 +20,7 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | `polePlacementDesign.m` | Live script: the pole locations from the requirements, the gain from `place`, the search over the poles on the margins and the nonlinear harness, repeatability, robustness, and the poles and responses of all three laws; writes `params/polePlacementGains.m` and `fp48-*.png` |
 | `checkRequirements.m` | Measures a disturbance run against the eight control requirements |
 
-## Hardware (FP-71)
-
+## Hardware (FP-71, FP-74)
 
 | File | What it does |
 |---|---|

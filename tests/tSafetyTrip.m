@@ -1,8 +1,9 @@
 classdef tSafetyTrip < matlab.unittest.TestCase
     %tSafetyTrip The software trip between the controller and the motor driver (FP-74).
     %   The trip is the last thing between a wrong voltage and the rig: it
-    %   must clamp, cut on each fault, stay cut until MotorEnable goes to 0,
-    %   and not trip in normal balancing. Checked here before the motor runs.
+    %   must clamp, cut on each fault, re-arm only once it is safe again (a
+    %   sensor fault only through MotorEnable = 0), and not trip in normal
+    %   balancing. Checked here before the motor runs.
 
     properties
         io
@@ -36,7 +37,10 @@ classdef tSafetyTrip < matlab.unittest.TestCase
             io = testCase.io;
             % 1 arm angle, 2 arm speed, 3 a failed read (baseline 5 at start)
             [~, s1] = testCase.step(1, 1.01*io.tripArmLimit, 0, 0, 4, 1, safetyTrip());
-            [~, s2] = testCase.step(1, 0, -1.01*io.tripArmSpeed, 0, 4, 1, safetyTrip());
+            s2 = safetyTrip();
+            for k = 1:round(io.tripSpeedTime/testCase.Ts) + 1                 % fast for longer than tripSpeedTime
+                [~, s2] = testCase.step(1, 0, -1.01*io.tripArmSpeed, 0, 4, 1, s2);
+            end
             [~, s3] = testCase.step(1, 0, 0, 5, 4, 1, safetyTrip());
             [u3, s3] = testCase.step(1, 0, 0, 6, 4, 1, s3);
             testCase.verifyEqual([s1.code, s2.code, s3.code], [1, 2, 3]);
@@ -63,14 +67,64 @@ classdef tSafetyTrip < matlab.unittest.TestCase
             testCase.verifyEqual(state.code, 0);
         end
 
-        function tripStaysUntilMotorEnableIsZero(testCase)
+        function motorEnableZeroClearsATrip(testCase)
             [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());          % arm past the limit
-            [u, state] = testCase.step(1, 0, 0, 0, 4, 1, state);                 % arm back: still cut
+            [u, state] = testCase.step(1, 0, 0, 0, 4, 1, state);                 % arm back, still asking: still cut
             testCase.verifyEqual([u, state.code], [0, 1]);
             [u, state] = testCase.step(1, 0, 0, 0, 4, 0, state);                 % MotorEnable = 0
             testCase.verifyEqual([u, state.code], [0, 0]);
             u = testCase.step(1, 0, 0, 0, 4, 1, state);                          % and 1 again
             testCase.verifyEqual(u, 1);
+        end
+
+        function shortSpeedRattleDoesNotTrip(testCase)
+            % the gear play: the speed estimate above the limit for a few steps
+            state = safetyTrip();
+            for k = 1:round(testCase.io.tripSpeedTime/testCase.Ts)
+                [~, state] = testCase.step(1, 0, 1.02*testCase.io.tripArmSpeed, 0, 4, 1, state);
+            end
+            [u, state] = testCase.step(1, 0, 0, 0, 4, 1, state);
+            testCase.verifyEqual([u, state.code], [1, 0]);
+        end
+
+        function rearmsWhenSafeForRearmTime(testCase)
+            io = testCase.io;
+            [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());          % trip 1
+            quiet = round(io.rearmTime/testCase.Ts);
+            for k = 1:quiet - 1                                                  % pendulum fallen: 0 V asked, arm still
+                [u, state] = testCase.step(0, 0.5, 0, 0, 4, 1, state);
+            end
+            testCase.verifyEqual([u, state.code], [0, 1]);                       % not yet
+            [~, state] = testCase.step(0, 0.5, 0, 0, 4, 1, state);
+            testCase.verifyEqual(state.code, 0);                                 % re-armed
+            u = testCase.step(2, 0, 0, 0, 4, 1, state);                          % the next try drives the motor
+            testCase.verifyEqual(u, 2);
+        end
+
+        function doesNotRearmWhileUnsafe(testCase)
+            io = testCase.io;
+            steps = 2*round(io.rearmTime/testCase.Ts);
+            cases = {[1 0 0], "controller still asking"; [0 1.01*io.rearmArmLimit 0], "arm outside the re-arm limit"; ...
+                [0 0 1.01*io.rearmSpeed], "arm still moving"};
+            for c = 1:size(cases, 1)
+                v = cases{c, 1};
+                [~, state] = testCase.step(1, 2, 0, 0, 4, 1, safetyTrip());
+                for k = 1:steps
+                    [u, state] = testCase.step(v(1), v(2), v(3), 0, 4, 1, state);
+                end
+                testCase.verifyEqual([u, state.code], [0, 1], cases{c, 2});
+            end
+        end
+
+        function sensorFaultStaysUntilMotorEnableIsZero(testCase)
+            [~, state] = testCase.step(1, 0, 0, 5, 4, 1, safetyTrip());
+            [~, state] = testCase.step(1, 0, 0, 6, 4, 1, state);                 % trip 3
+            for k = 1:2*round(testCase.io.rearmTime/testCase.Ts)
+                [u, state] = testCase.step(0, 0, 0, 6, 4, 1, state);             % safe, but no re-arm
+            end
+            testCase.verifyEqual([u, state.code], [0, 3]);
+            [~, state] = testCase.step(0, 0, 0, 6, 4, 0, state);
+            testCase.verifyEqual(state.code, 0);
         end
 
         function balancingInSimulationDoesNotTrip(testCase)

@@ -19,6 +19,9 @@ function out = runScenario(scenario, opts)
 %     Driver        supply limit and driver loss on the voltage (default true)
 %     StickSlip     arm breakaway and running friction (default true). Only
 %                   the analytic plant has it; the Simscape plant is viscous.
+%     Backlash      gearbox play between the motor and the arm, P.backlash,
+%                   with the arm encoder on the motor side as on the rig
+%                   (default false; analytic plant only, FP-62)
 %     Gains         struct of gains for the selected law, set as the variable
 %                   G in its model workspace for this run (default: the law
 %                   model's own, from params/). Lets a design script try
@@ -30,6 +33,8 @@ function out = runScenario(scenario, opts)
 %     ControllerP   parameter struct for FurutaController only (default: its
 %                   own furutaParams()), for example another velocity filter
 %                   cutoff (FP-72)
+%     Theta1Offset  rad, zero error added to the pendulum reading (default 0):
+%                   the rig reads about -1 deg when truly upright (FP-62)
 %     PlantP        parameter struct for the plant only (default: the plant's
 %                   own furutaParams()). The controller keeps its own, so the
 %                   plant can differ from the model the law was designed on,
@@ -53,10 +58,12 @@ arguments
     opts.Quantisation (1,1) logical = true
     opts.Driver (1,1) logical = true
     opts.StickSlip (1,1) logical = true
+    opts.Backlash (1,1) logical = false
     opts.Gains struct = struct([])
     opts.PlantP struct = struct([])
     opts.CaptureRegion double = []
     opts.ControllerP struct = struct([])
+    opts.Theta1Offset (1,1) double = 0
 end
 
 harness = "FurutaSimHarness";
@@ -67,7 +74,7 @@ end
 load_system(harness);
 
 commands = struct(enable=true, swingUp=scenario == "swingUp", law=opts.Law, theta0Ref=0);
-effects = struct(quantisation=opts.Quantisation, driver=opts.Driver);
+effects = struct(quantisation=opts.Quantisation, driver=opts.Driver, theta1Offset=opts.Theta1Offset);
 
 in = Simulink.SimulationInput(harness);
 in = setBlockParameter(in, harness + "/Plant", "ModelName", plantModel);
@@ -76,6 +83,7 @@ in = setVariable(in, "effects", effects, Workspace=harness);
 in = setVariable(in, "x0", opts.x0, Workspace=plantModel);
 if plantModel == "FurutaPlantAnalytic"
     in = setVariable(in, "stickSlip", double(opts.StickSlip), Workspace=plantModel);
+    in = setVariable(in, "backlash", double(opts.Backlash), Workspace=plantModel);
 end
 if ~isempty(opts.PlantP)
     in = setVariable(in, "P", opts.PlantP, Workspace=plantModel);
@@ -114,7 +122,8 @@ out.tPlant = x.Time;
 out.x = rows(x.Data, 4);
 out.settings = struct(scenario=scenario, law=opts.Law, plant=opts.Plant, x0=opts.x0, ...
     stopTime=opts.StopTime, quantisation=opts.Quantisation, driver=opts.Driver, ...
-    stickSlip=opts.StickSlip && opts.Plant == "analytic", gains=opts.Gains);
+    stickSlip=opts.StickSlip && opts.Plant == "analytic", backlash=opts.Backlash && opts.Plant == "analytic", ...
+    gains=opts.Gains);
 end
 
 function T = defaultStopTime(scenario)

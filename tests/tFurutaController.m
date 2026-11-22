@@ -41,6 +41,22 @@ classdef tFurutaController < matlab.unittest.TestCase
             testCase.verifyGreaterThan(abs(r.xHat(leaves, 2)), testCase.R.captureTheta1 - 0.05);
         end
 
+        function stabilizeHoldsThroughFastMotionUntilFallAngle(testCase)
+            % Hysteresis (FP-74): it enters inside the capture region, then
+            % stays while |theta1| < R.fallTheta1 even when |dtheta1| passes
+            % the capture speed, as the rig's shake does; past it, it gives up.
+            % A 4 V clamp makes this start unrecoverable.
+            R = testCase.R;
+            clamped = furutaParams();
+            clamped.uLimit = 4;
+            out = runScenario("disturbance", x0=[0; deg2rad(10); 0; 2.5], ControllerP=clamped, StopTime=1.5);
+            fast = abs(out.xHat(:, 4)) > R.captureDtheta1 & abs(out.xHat(:, 2)) < R.fallTheta1;
+            testCase.assertNotEmpty(find(fast, 1), "the run never moved faster than the capture speed");
+            testCase.verifyTrue(all(out.mode(fast) == ControlMode.Stabilize));
+            fallen = abs(out.xHat(:, 2)) > R.fallTheta1 + 0.05;
+            testCase.verifyTrue(all(out.mode(fallen) ~= ControlMode.Stabilize));
+        end
+
         function disabledIsIdleAndGateClosed(testCase)
             r = testCase.runHarness([0; deg2rad(5); 0; 0], testCase.commands(enable=false), 0.5);
             testCase.verifyEqual(unique(r.mode), ControlMode.Idle);
@@ -89,7 +105,7 @@ classdef tFurutaController < matlab.unittest.TestCase
             % mode is reached whatever the designed gains (tLqr tests the LQR)
             in = setVariable(in, "G", struct(K=[0 0 0 0], uc=0, uSmooth=0.2), Workspace="LqrController");
             % ideal sensors and driver: these tests are about the controller (FP-46 tests the effects)
-            in = setVariable(in, "effects", struct(quantisation=false, driver=false), Workspace=h);
+            in = setVariable(in, "effects", struct(quantisation=false, driver=false, theta1Offset=0), Workspace=h);
             in = setModelParameter(in, StopTime=string(T));
             out = sim(in);
             port = @(name) str2double(get_param(h + "/" + name, "Port"));
