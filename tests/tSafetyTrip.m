@@ -104,7 +104,7 @@ classdef tSafetyTrip < matlab.unittest.TestCase
         function doesNotRearmWhileUnsafe(testCase)
             io = testCase.io;
             steps = 2*round(io.rearmTime/testCase.Ts);
-            cases = {[1 0 0], "controller still asking"; [0 1.01*io.rearmArmLimit 0], "arm outside the re-arm limit"; ...
+            cases = {[1.01*io.rearmVoltage 0 0], "controller asking hard"; [0 1.01*io.rearmArmLimit 0], "arm outside the re-arm limit"; ...
                 [0 0 1.01*io.rearmSpeed], "arm still moving"};
             for c = 1:size(cases, 1)
                 v = cases{c, 1};
@@ -114,6 +114,46 @@ classdef tSafetyTrip < matlab.unittest.TestCase
                 end
                 testCase.verifyEqual([u, state.code], [0, 1], cases{c, 2});
             end
+        end
+
+        function rearmsWhileTheSwingUpAsksForItsKick(testCase)
+            % the swing-up keeps asking for its kick (5.1 V) after a trip; before FP-66 it never re-armed
+            io = testCase.io;
+            [~, state] = testCase.step(1, testCase.pastArmLimit(), 0, 0, 4, 1, safetyTrip());
+            for k = 1:round(io.rearmTime/testCase.Ts)
+                [u, state] = testCase.step(5.1, 0.5, 0, 0, 11, 1, state);
+            end
+            testCase.verifyEqual([u, state.code], [5.1, 0]);                     % re-armed on the last step: the kick passes
+        end
+
+        function recoverBringsTheArmBackFromPastTheLimit(testCase)
+            % tripped past the limit; the Recover mode asks gently for the middle: it re-arms and drives
+            io = testCase.io;
+            past = 1.05*io.tripArmLimit;
+            [~, state] = testCase.step(3, past, 0, 0, 11, 1, safetyTrip());      % pushing outward: trip 1
+            testCase.verifyEqual(state.code, 1);
+            for k = 1:round(io.rearmTime/testCase.Ts)
+                [~, state] = testCase.step(-6.2, past, 0, 0, 11, 1, state);
+            end
+            [u, state] = testCase.step(-6.2, past, -0.3, 0, 11, 1, state);       % starts to move back
+            testCase.verifyEqual([u, state.code], [-6.2, 0]);
+        end
+
+        function pastTheLimitOnlyAGentleReturnIsAllowed(testCase)
+            io = testCase.io;
+            past = 1.05*io.tripArmLimit;
+            % asking hard for the middle, still or moving back: trips
+            [~, state] = testCase.step(-1.01*io.rearmVoltage, past, 0, 0, 11, 1, safetyTrip());
+            testCase.verifyEqual(state.code, 1, "hard request");
+            % gentle for the middle, but the arm moving outward (motor wired the wrong way): trips
+            [~, state] = testCase.step(-3, past, 2, 0, 11, 1, safetyTrip());
+            testCase.verifyEqual(state.code, 1, "moving outward");
+            % gentle, outward request: trips
+            [~, state] = testCase.step(3, past, 0, 0, 11, 1, safetyTrip());
+            testCase.verifyEqual(state.code, 1, "outward request");
+            % gentle return, arm moving back: allowed
+            [u, state] = testCase.step(-3, past, -2, 0, 11, 1, safetyTrip());
+            testCase.verifyEqual([u, state.code], [-3, 0], "gentle return");
         end
 
         function sensorFaultStaysUntilMotorEnableIsZero(testCase)
