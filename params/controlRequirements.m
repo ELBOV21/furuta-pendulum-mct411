@@ -29,6 +29,9 @@ R.theta0Drift = deg2rad(5);            % rad, largest |theta0| once settled
 %% Capture region: where the supervisor hands over from swing-up to balancing
 R.captureTheta1 = deg2rad(20);         % rad, |theta1| below this
 R.captureDtheta1 = 3;                  % rad/s, and |dtheta1| below this (confirm with the LQR)
+R.captureDtheta1Toward = 5;            % rad/s, a pendulum moving toward upright is caught up to this speed: the
+                                       % swing-up arrives at about 5 rad/s and spun over the top up to 65 times
+                                       % when only 2 rad/s was accepted (run Q); held from 12 deg at 5 rad/s
 R.captureDtheta0 = 3;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
                                        % arm at 5.3 rad/s swung it to 136 deg before the balance law
                                        % stopped it (backlash plant, FP-64)
