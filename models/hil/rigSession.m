@@ -65,6 +65,17 @@ end
 
 function check(model)
 H = rigHardware();
+% Every Monitor & Tune starts with the motor off: the panel's switches keep
+% the values of the last run in the model, and connecting sends them to the
+% board (2026-11-27: a connection after a run went out with MOTOR, ENABLE
+% and SWING-UP still on; 12 V was off).
+switches = [model + "/Actuator/MotorEnable", "0"; model + "/Commands/Enable", "false"; model + "/Commands/SwingUp", "false"];
+for k = 1:size(switches, 1)
+    if ~strcmp(get_param(switches(k, 1), "Value"), switches(k, 2))
+        set_param(switches(k, 1), "Value", switches(k, 2));
+        fprintf("rigSession: %s set to %s for the start.\n", switches(k, 1), switches(k, 2));
+    end
+end
 problems = strings(0);
 if ~sameFolder(Simulink.fileGenControl("get", "CodeGenFolder"), H.buildFolder)
     problems(end + 1) = "the generated code was going to " + Simulink.fileGenControl("get", "CodeGenFolder") + ...
