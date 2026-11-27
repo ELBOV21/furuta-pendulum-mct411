@@ -102,7 +102,11 @@ classdef tHardwareRunLog < matlab.unittest.TestCase
             run = load(file).run;
             testCase.verifySubstring(string(file), "_" + lower(string(run.controlLaw)) + "_unit_run1.mat");
             if run.controlLaw == ControlLaw.Lqr
-                testCase.verifyEqual(run.gains, lqrGains());
+                previous = gainSet("rig");                 % a rig run stores the rig's gains (FP-62)
+                rig = lqrGains();
+                gainSet(previous);
+                testCase.verifyEqual(run.gains, rig);
+                testCase.verifyEqual(gainSet(), "design", "saving must leave the design selected");
             end
             testCase.verifyEqual(run.mode, mode);
         end

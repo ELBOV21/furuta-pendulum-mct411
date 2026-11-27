@@ -39,6 +39,10 @@ stopped = 0;
 if opts.StopHelpers
     stopped = stopDiscoveryHelpers();
 end
+% The board gets the rig's values (params/rigGains.m), not the simulation design: the
+% controller workspaces below are reloaded with them. rigBuild sets "design" back afterwards;
+% after prepareRigBuild alone, gainSet("design") does.
+gainSet("rig");
 controllers = ["FurutaController", "LqrController", "PidController", "PolePlacementController", "SwingUpController"];
 removed = 0;
 for name = controllers

@@ -52,4 +52,6 @@ R.fallTheta1 = deg2rad(30);            % rad, once balancing, the supervisor giv
                                        % |theta1|, whatever the speed: without this hysteresis the
                                        % rig's shake (|dtheta1| to 5 rad/s near upright) switched the
                                        % motor off every few steps (FP-74, 2026-11-21)
+
+R = rigOverride(R, "requirements");   % the rig catches with its own region when gainSet is "rig" (params/rigGains.m)
 end

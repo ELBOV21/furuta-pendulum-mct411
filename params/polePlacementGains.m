@@ -5,4 +5,5 @@ function G = polePlacementGains()
 G.K = [-1.10455 -45.8231 -2.07978 -3.33026];   % V/rad, V/rad, V/(rad/s), V/(rad/s)
 G.uc = 1.8;   % V, friction compensation
 G.uSmooth = 0.2;   % V, smoothing of the compensation sign
+G = rigOverride(G, "polePlacement");   % the rig runs its own values when gainSet is "rig" (params/rigGains.m)
 end
