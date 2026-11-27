@@ -33,7 +33,7 @@ classdef RigLink < handle
     properties (SetAccess = private)
         Port string = ""
         Frames double = zeros(0, 19)      % one row per frame: see Columns
-        Latest table = table()             % the newest frame
+        Latest struct = struct([])         % the newest frame, fields as Columns
         FramesReceived (1,1) double = 0
         BadFrames (1,1) double = 0         % CRC failures or other types
         LostFrames (1,1) double = 0        % gaps in the board's frame counter
@@ -45,7 +45,7 @@ classdef RigLink < handle
     properties (Constant)
         Columns = ["seq", "step", "theta0", "theta1", "xHat1", "xHat2", "xHat3", "xHat4", ...
             "uRequest", "u", "uMotor", "mode", "trip", "flags", "law", "gapUs", "failedReads", "overruns", "cmdSeq"]
-        KeepSeconds = 120                  % frames kept when not recording
+        KeepSeconds = 60                   % frames kept when not recording (12000, inside the 20000 rows)
     end
 
     properties (Access = private)
@@ -119,24 +119,22 @@ classdef RigLink < handle
         function n = poll(link)
             % Read what arrived, decode it, append it. Returns the number of new frames.
             bytes = link.Transport.read();
-            [T, link.Rest, bad] = rigTelemetryParse([link.Rest, uint8(bytes(:)')]);
+            [rows, link.Rest, bad] = rigTelemetryParse([link.Rest, uint8(bytes(:)')]);
             link.BadFrames = link.BadFrames + bad;
-            n = height(T);
+            n = size(rows, 1);
             if n == 0
                 return
             end
-            rows = [T.seq, T.step, T.theta0, T.theta1, T.xHat, T.uRequest, T.u, T.uMotor, ...
-                T.mode, T.trip, T.flags, T.law, T.gapUs, T.failedReads, T.overruns, T.cmdSeq];
             if link.Used > 0
-                gaps = mod(diff([link.Frames(link.Used, 1); T.seq]), 65536) - 1;
+                gaps = mod(diff([link.Frames(link.Used, 1); rows(:, 1)]), 65536) - 1;
             else
-                gaps = mod(diff(T.seq), 65536) - 1;
+                gaps = mod(diff(rows(:, 1)), 65536) - 1;
             end
             link.LostFrames = link.LostFrames + sum(max(gaps, 0));
             link.append(rows);
             link.FramesReceived = link.FramesReceived + n;
             link.LastFrameTime = datetime("now");
-            link.Latest = T(end, :);
+            link.Latest = cell2struct(num2cell(rows(end, :)), cellstr(RigLink.Columns), 2);
         end
 
         function startRecording(link)

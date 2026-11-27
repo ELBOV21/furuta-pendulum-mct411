@@ -22,6 +22,24 @@ classdef tRigLink < matlab.unittest.TestCase
             testCase.verifyEqual(rigCrc16(uint8('123456789')), uint16(hex2dec("29B1")));
         end
 
+        function crcOfRowsMatchesTheBoardsCrc(testCase)
+            % the PC's table-driven, vectorised CRC gives the board's bit-by-bit one
+            rng(80);
+            B = uint8(randi([0 255], 50, 54));
+            expected = arrayfun(@(k) rigCrc16(B(k, :)), (1:50)');
+            testCase.verifyEqual(rigCrc16Rows(B), expected);
+        end
+
+        function decodingIsFastEnough(testCase)
+            % 2 s of telemetry (400 frames) must decode in well under 2 s, or the console starves MATLAB
+            f = rigTelemetryPack(1, 1, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0);
+            stream = repmat(f, 1, 400);
+            started = tic;
+            frames = rigTelemetryParse(stream);
+            testCase.verifySize(frames, [400 numel(RigLink.Columns)]);
+            testCase.verifyLessThan(toc(started), 0.2);
+        end
+
         function frameSizes(testCase)
             F = rigLinkFormat();
             testCase.verifyNumElements(rigTelemetryPack(0, 0, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0), F.telemetryBytes);
@@ -31,10 +49,11 @@ classdef tRigLink < matlab.unittest.TestCase
         function telemetryRoundTrip(testCase)
             f = rigTelemetryPack(65535, 123456, [0.25 -3.1], [0.25 -3.1 1.5 -7], [9.5 -10 4], [4 2 127 2], [6400 7 9000], 200);
             T = rigTelemetryParse(f);
-            testCase.verifyEqual(height(T), 1);
-            testCase.verifyEqual([T.seq T.step T.mode T.trip T.flags T.law T.gapUs T.failedReads T.overruns T.cmdSeq], ...
+            testCase.verifySize(T, [1 numel(RigLink.Columns)]);
+            col = @(names) T(arrayfun(@(n) find(RigLink.Columns == n), names));
+            testCase.verifyEqual(col(["seq" "step" "mode" "trip" "flags" "law" "gapUs" "failedReads" "overruns" "cmdSeq"]), ...
                 [65535 123456 4 2 127 2 6400 7 9000 200]);
-            testCase.verifyEqual([T.theta0 T.theta1 T.xHat T.uRequest T.u T.uMotor], ...
+            testCase.verifyEqual(col(["theta0" "theta1" "xHat1" "xHat2" "xHat3" "xHat4" "uRequest" "u" "uMotor"]), ...
                 double(single([0.25 -3.1 0.25 -3.1 1.5 -7 9.5 -10 4])));
         end
 
@@ -45,7 +64,7 @@ classdef tRigLink < matlab.unittest.TestCase
             stream = [uint8([7 165 165 90 1]), f(1), bad, f(3), f(4)];
             [T1, rest, nBad] = rigTelemetryParse(stream(1:100));
             [T2, rest] = rigTelemetryParse([rest, stream(101:end)]);
-            testCase.verifyEqual([T1.seq; T2.seq]', [1 3 4]);
+            testCase.verifyEqual([T1(:, 1); T2(:, 1)]', [1 3 4]);
             testCase.verifyEqual(nBad, 1);
             testCase.verifyEmpty(rest);
         end

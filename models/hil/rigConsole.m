@@ -80,9 +80,19 @@ voltsLine = line(axVolts, NaN, NaN, Color=[0.3 0.3 0.3]);
 ylim(axVolts, [-12 12]);
 grid(axVolts, "on");
 xlabel(axVolts, "s");
+% Drawing is what costs: with 5 redraws a second of 500 points the window took 80 % of a core
+% and starved the link (2026-11-27). Fixed limits, no mouse interaction, 2 redraws a second.
+for ax = [axTheta, axVolts]
+    xlim(ax, [-10 0]);
+    ax.XLimMode = "manual";
+    ax.YLimMode = "manual";
+    ax.Toolbar.Visible = "off";
+    disableDefaultInteractivity(ax);
+end
 
 link = RigLink.empty;
-refresher = timer(ExecutionMode="fixedSpacing", Period=0.1, BusyMode="drop", TimerFcn=@(~, ~) refresh());
+linkLostAt = NaT;                             % when the board last switched off on a lost link
+refresher = timer(ExecutionMode="fixedSpacing", Period=0.5, BusyMode="drop", TimerFcn=@(~, ~) refresh());
 fig.CloseRequestFcn = @(~, ~) closeConsole();
 setControls(false);
 
@@ -189,36 +199,50 @@ setControls(false);
         h = link.health();
         rows = link.recent(10);
         if h.age > 1 || isempty(rows)
-            status.Text = "NO DATA from the board for " + sprintf("%.1f s", h.age) + ...
-                ": is it built and loaded (rigBuild), and the port right? The board switches the motor off by itself.";
-            status.FontColor = [0.85 0 0];
+            setText(status, "NO DATA from the board for " + sprintf("%.0f s", h.age) + ...
+                ": is it built and loaded (rigBuild), and the port right? The board switches the motor off by itself.", [0.85 0 0]);
         else
             last = rows(end, :);
             col = @(name) last(RigLink.Columns == name);
             modeName = string(ControlMode(col("mode")));
             text = "Mode: " + modeName + "   Trip: " + col("trip");
-            status.FontColor = [0 0 0];
-            if h.latched && any([motor.Value, enable.Value] == "On")
+            colour = [0 0 0];
+            if h.latched && (string(motor.Value) == "On" || string(enable.Value) == "On")   % Value is char
                 motor.Value = "Off";                  % the board switched off: show it, and arm it again
                 enable.Value = "Off";
                 swing.Value = "Off";
                 send();
-                text = "The link was lost, so the board switched MOTOR, ENABLE and SWING-UP off. Switch them on again to continue.";
-                status.FontColor = [0.85 0 0];
-            elseif col("trip") ~= 0
-                status.FontColor = [0.85 0 0];
+                linkLostAt = datetime("now");
             end
-            status.Text = text;
-            t = (rows(:, 2) - rows(end, 2))*furutaParams().Ts;
-            theta1 = rad2deg(wrapToPi(rows(:, 4)));
+            if seconds(datetime("now") - linkLostAt) < 15   % keep the warning up long enough to read
+                text = "The link was lost, so the board switched MOTOR, ENABLE and SWING-UP off. Switch them on again to continue.";
+                colour = [0.85 0 0];
+            elseif col("trip") ~= 0
+                colour = [0.85 0 0];
+            end
+            setText(status, text, colour);
+            plotted = rows(mod(rows(:, 2), 10) == 0, :);  % every 10th step (20 Hz): the plots stay cheap
+            if isempty(plotted)
+                plotted = rows(end, :);
+            end
+            t = (plotted(:, 2) - rows(end, 2))*furutaParams().Ts;
+            theta1 = rad2deg(wrapToPi(plotted(:, 4)));
             set(pendulumLine, XData=t, YData=theta1);
-            set(armLine, XData=t, YData=rad2deg(rows(:, 3)));
-            set(voltsLine, XData=t, YData=rows(:, RigLink.Columns == "uMotor"));
-            xlim(axTheta, [-10 0]);
-            xlim(axVolts, [-10 0]);
+            set(armLine, XData=t, YData=rad2deg(plotted(:, 3)));
+            set(voltsLine, XData=t, YData=plotted(:, RigLink.Columns == "uMotor"));
         end
-        health.Text = sprintf("frames %d   lost %d   bad %d   last %.2f s ago   %s", h.frames, h.lost, h.bad, h.age, ...
-            string(repmat("RECORDING", 1, link.Recording)));
+        setText(health, sprintf("frames %d   lost %d   bad %d   %s", h.frames, h.lost, h.bad, ...
+            string(repmat("RECORDING", 1, link.Recording))), [0 0 0]);
+    end
+
+    function setText(box, text, colour)
+        % only when it changes: every property set redraws the window
+        if box.Text ~= text
+            box.Text = text;
+        end
+        if ~isequal(box.FontColor, colour)
+            box.FontColor = colour;
+        end
     end
 
     function setControls(on)
