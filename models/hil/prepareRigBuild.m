@@ -86,9 +86,10 @@ if bdIsLoaded("FurutaHardware")
     setPortChoice(H.port);
     set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
     set_param("FurutaHardware/Commands/Enable", "Value", "false");
+    set_param("FurutaHardware/Commands/SwingUp", "Value", "false");   % the swing-up starts only when switched on
     save_system("FurutaHardware");
 end
-fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0.\n", ...
+fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0, SwingUp 0.\n", ...
     H.buildFolder, removed, stopped);
 printBuildGains();
 end
@@ -129,6 +130,12 @@ fprintf("Law on the board: %s\n", law);
 fprintf("  PID: Kp1 %.4g, Kd1 %.4g | Kp0 %.4g, Ki0 %.4g, Kd0 %.4g | uc %.3g V\n", G.Kp1, G.Kd1, G.Kp0, G.Ki0, G.Kd0, G.uc);
 fprintf("  LQR: K %s, uc %.3g V\n", mat2str(L.K, 4), L.uc);
 fprintf("  Pole placement: K %s, uc %.3g V\n", mat2str(K.K, 4), K.uc);
+S = swingUpGains();
+R = controlRequirements();
+H = rigHardware();
+fprintf("  Swing-up: aPump %g, aKick %g, wc %g, e0 %g, uMax %g V | capture %.0f deg, %.1f rad/s, arm %.1f rad/s\n", ...
+    S.aPump, S.aKick, S.wc, S.e0, S.uMax, rad2deg(R.captureTheta1), R.captureDtheta1, R.captureDtheta0);
+fprintf("  Trips: arm %.0f deg, arm speed %.0f rad/s for %.2f s\n", rad2deg(H.io.tripArmLimit), H.io.tripArmSpeed, H.io.tripSpeedTime);
 end
 
 function stopped = stopDiscoveryHelpers()
