@@ -70,15 +70,12 @@ classdef RigLink < handle
                 link.Port = "test";
             else
                 link.Port = string(port);
-                s = serialport(link.Port, F.baud, Timeout=0.05);
-                flush(s);
-                link.Transport = struct("write", @(b) write(s, b, "uint8"), ...
-                    "read", @() readAvailable(s), "close", @() delete(s));
+                link.Transport = openPort(link.Port, F.baud);
             end
             link.Frames = zeros(20000, numel(RigLink.Columns));
             link.sendCommand();                % "off" first: arms the board's watchdog
             if opts.Timers
-                link.RxTimer = timer(ExecutionMode="fixedSpacing", Period=0.02, BusyMode="drop", ...
+                link.RxTimer = timer(ExecutionMode="fixedSpacing", Period=0.05, BusyMode="drop", ...
                     TimerFcn=@(~, ~) link.poll(), Name="RigLink rx");
                 link.TxTimer = timer(ExecutionMode="fixedRate", Period=F.commandPeriod, BusyMode="drop", ...
                     TimerFcn=@(~, ~) link.sendCommand(), Name="RigLink tx");
@@ -244,11 +241,39 @@ classdef RigLink < handle
     end
 end
 
-function bytes = readAvailable(s)
-n = s.NumBytesAvailable;
-if n > 0
-    bytes = read(s, n, "uint8");
-else
-    bytes = uint8.empty(1, 0);
+function transport = openPort(port, baud)
+% The board's serial port through .NET System.IO.Ports.SerialPort, not MATLAB's serialport:
+% on 2026-11-27 the first serialport session left MATLAB stuck in the serial driver (not even
+% taskkill ended it), while .NET read 117971 frames in 10 min with none lost or bad
+% (rigLinkProbe.ps1). DTR and RTS stay low: on ESP32 boards they drive the reset and boot pins.
+NET.addAssembly("System");
+sp = System.IO.Ports.SerialPort(char(port), baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One);
+sp.DtrEnable = false;
+sp.RtsEnable = false;
+sp.ReadTimeout = 50;
+sp.WriteTimeout = 50;
+sp.ReadBufferSize = 1048576;
+sp.Open();
+sp.DiscardInBuffer();
+transport = struct("write", @(b) sp.Write(uint8(b), 0, numel(b)), "read", @() readAvailable(sp), ...
+    "close", @() closePort(sp));
 end
+
+function bytes = readAvailable(sp)
+n = sp.BytesToRead;
+if n <= 0
+    bytes = uint8.empty(1, 0);
+    return
+end
+buffer = NET.createArray("System.Byte", n);
+got = sp.Read(buffer, 0, n);
+bytes = uint8(buffer);
+bytes = reshape(bytes(1:got), 1, []);
+end
+
+function closePort(sp)
+if sp.IsOpen
+    sp.Close();
+end
+sp.Dispose();
 end
