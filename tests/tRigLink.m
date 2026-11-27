@@ -1,0 +1,192 @@
+classdef tRigLink < matlab.unittest.TestCase
+    %tRigLink The rig's serial link: frames, parsers, the heartbeat watchdog, and the PC session (FP-80).
+    %   The board's functions (rigCommandParse, rigLinkWatchdog,
+    %   rigTelemetryPack) are run here as a simulated board, so RigLink can be
+    %   tested end to end without the rig.
+
+    properties
+        Ts
+    end
+
+    methods (TestClassSetup)
+        function openProject(testCase)
+            projectRoot = fileparts(fileparts(mfilename("fullpath")));
+            testCase.applyFixture(matlab.unittest.fixtures.ProjectFixture(projectRoot));
+            testCase.Ts = furutaParams().Ts;
+        end
+    end
+
+    %% Frames and parsers
+    methods (Test)
+        function crcCheckValue(testCase)
+            testCase.verifyEqual(rigCrc16(uint8('123456789')), uint16(hex2dec("29B1")));
+        end
+
+        function frameSizes(testCase)
+            F = rigLinkFormat();
+            testCase.verifyNumElements(rigTelemetryPack(0, 0, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0), F.telemetryBytes);
+            testCase.verifyNumElements(rigCommandPack(0, false, false, false, 3, 0, 0), F.commandBytes);
+        end
+
+        function telemetryRoundTrip(testCase)
+            f = rigTelemetryPack(65535, 123456, [0.25 -3.1], [0.25 -3.1 1.5 -7], [9.5 -10 4], [4 2 127 2], [6400 7 9000], 200);
+            T = rigTelemetryParse(f);
+            testCase.verifyEqual(height(T), 1);
+            testCase.verifyEqual([T.seq T.step T.mode T.trip T.flags T.law T.gapUs T.failedReads T.overruns T.cmdSeq], ...
+                [65535 123456 4 2 127 2 6400 7 9000 200]);
+            testCase.verifyEqual([T.theta0 T.theta1 T.xHat T.uRequest T.u T.uMotor], ...
+                double(single([0.25 -3.1 0.25 -3.1 1.5 -7 9.5 -10 4])));
+        end
+
+        function telemetryReaderResyncsAndKeepsPartialFrames(testCase)
+            f = @(k) rigTelemetryPack(k, k, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0);
+            bad = f(2);
+            bad(20) = bitxor(bad(20), uint8(1));          % one flipped bit
+            stream = [uint8([7 165 165 90 1]), f(1), bad, f(3), f(4)];
+            [T1, rest, nBad] = rigTelemetryParse(stream(1:100));
+            [T2, rest] = rigTelemetryParse([rest, stream(101:end)]);
+            testCase.verifyEqual([T1.seq; T2.seq]', [1 3 4]);
+            testCase.verifyEqual(nBad, 1);
+            testCase.verifyEmpty(rest);
+        end
+
+        function commandRoundTripAcrossSteps(testCase)
+            c = rigCommandPack(77, true, true, false, ControlLaw.PolePlacement, 11, -12.5);
+            stream = [uint8([0 165 90 9]), c, c];         % noise, a false sync, two frames
+            s = rigCommandParserState();
+            got = 0;
+            for k = 1:5:numel(stream)                       % 5 bytes per step
+                chunk = stream(k:min(k + 4, end));
+                [cmd, received, s] = rigCommandParse([chunk, zeros(1, 5 - numel(chunk), "uint8")], numel(chunk), s);
+                if received
+                    got = got + 1;
+                    testCase.verifyEqual([double(cmd.seq), cmd.motor, cmd.enable, cmd.swingUp, double(cmd.law), cmd.maxVoltage, cmd.theta0RefDeg], ...
+                        [77 1 1 0 2 11 -12.5]);
+                end
+            end
+            testCase.verifyEqual(got, 2);
+            testCase.verifyEqual(s.badFrames, 1, "the false sync A5 5A 09 counts as one bad frame");
+        end
+    end
+
+    %% The heartbeat watchdog
+    methods (Test)
+        function startsLatchedUntilTheOperatorSwitchesOff(testCase)
+            [a, st] = testCase.watch({{true, true}, 5});      % MOTOR and ENABLE on from the start
+            testCase.verifyEqual(a.motor, 0);
+            testCase.verifyTrue(st.latched);
+            [a, st] = testCase.watch({{false, false}, 1; {true, true}, 1});
+            testCase.verifyEqual(a.motor, 1);
+            testCase.verifyTrue(a.enable);
+            testCase.verifyFalse(st.latched);
+        end
+
+        function lostLinkSwitchesOffAndStaysOff(testCase)
+            F = rigLinkFormat();
+            quiet = round(F.timeout/testCase.Ts) + 1;          % just over 0.5 s without a command
+            [a, st] = testCase.watch({{false, false}, 1; {true, true}, 1; "none", quiet - 2});
+            testCase.verifyEqual(a.motor, 1, "still within the timeout");
+            [a, st] = testCase.watch({{false, false}, 1; {true, true}, 1; "none", quiet});
+            testCase.verifyEqual(a.motor, 0);
+            testCase.verifyFalse(st.linkOk);
+            [a, st] = testCase.watch({{false, false}, 1; {true, true}, 1; "none", quiet; {true, true}, 20});
+            testCase.verifyEqual(a.motor, 0, "back, but still asking for MOTOR on: stays off");
+            testCase.verifyTrue(st.linkOk);
+            testCase.verifyTrue(st.latched);
+            [a, st] = testCase.watch({{false, false}, 1; {true, true}, 1; "none", quiet; {false, false}, 1; {true, true}, 1});
+            testCase.verifyEqual(a.motor, 1, "switched off and on again by the operator");
+            testCase.verifyFalse(st.latched);
+        end
+
+        function commandsAreClamped(testCase)
+            F = rigLinkFormat();
+            s = rigCommandParserState();
+            w = rigLinkWatchdogState();
+            [cmd, r, s] = rigCommandParse(rigCommandPack(1, false, false, false, 9, 50, 90), 16, s); %#ok<ASGLU>
+            [a, ~, w] = rigLinkWatchdog(cmd, r, w, testCase.Ts); %#ok<ASGLU>
+            testCase.verifyEqual(a.maxVoltage, F.maxVoltageLimit);
+            testCase.verifyEqual(a.theta0Ref, deg2rad(F.theta0RefLimitDeg), AbsTol=1e-12);
+            testCase.verifyEqual(a.law, uint8(3), "an unknown law keeps the previous (LQR)");
+        end
+    end
+
+    %% The PC session against a simulated board
+    methods (Test)
+        function sessionSendsOffFirstAndReadsTelemetry(testCase)
+            board = SimulatedRigBoard();
+            link = RigLink(board.transport(), Timers=false);
+            testCase.addTeardown(@() delete(link));
+            board.step(10);
+            link.poll();
+            testCase.verifyEqual(link.FramesReceived, 10);
+            h = link.health();
+            testCase.verifyTrue(h.linkOk);
+            testCase.verifyFalse(h.latched, "the first command was all off, so the board is armed");
+            link.Motor = true;
+            link.Enable = true;
+            link.sendCommand();
+            board.step(2);
+            link.poll();
+            testCase.verifyEqual(bitand(link.Latest.flags, 4 + 8), 12, "MOTOR and ENABLE applied");
+            link.stopMotor();
+            board.step(1);
+            link.poll();
+            testCase.verifyEqual(bitand(link.Latest.flags, 4 + 8), 0);
+        end
+
+        function sessionCountsLostAndBadFrames(testCase)
+            board = SimulatedRigBoard();
+            link = RigLink(board.transport(), Timers=false);
+            testCase.addTeardown(@() delete(link));
+            board.step(5);
+            board.dropNext(3);                 % three frames never arrive
+            board.step(5);
+            board.corruptNext(1);              % one arrives damaged
+            board.step(5);
+            link.poll();
+            testCase.verifyEqual(link.FramesReceived, 11);
+            testCase.verifyEqual(link.LostFrames, 4);
+            testCase.verifyEqual(link.BadFrames, 1);
+        end
+
+        function recordedRunLoadsLikeAHardwareRun(testCase)
+            board = SimulatedRigBoard();
+            link = RigLink(board.transport(), Timers=false);
+            testCase.addTeardown(@() delete(link));
+            board.step(5);
+            link.poll();
+            link.startRecording();
+            board.step(400);
+            link.poll();
+            run = link.stopRecording();
+            testCase.verifySize(run.xHat, [400 4]);
+            testCase.verifyEqual(run.t(end), 399*testCase.Ts, AbsTol=1e-12);
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            file = saveHardwareRun("linktest", "simulated board", Run=run, Folder=folder);
+            out = loadHardwareRun(file);
+            testCase.verifyEqual(numel(out.t), 400);
+            testCase.verifyEqual(out.settings.plant, "hardware");
+        end
+    end
+
+    methods
+        function [applied, status] = watch(testCase, steps)
+            % Run the watchdog over steps {{motor, enable}, n; "none", n; ...}.
+            s = rigCommandParserState();
+            w = rigLinkWatchdogState();
+            seq = 0;
+            for k = 1:size(steps, 1)
+                for j = 1:steps{k, 2}
+                    if isstring(steps{k, 1})
+                        [cmd, r, s] = rigCommandParse(zeros(1, 16, "uint8"), 0, s);
+                    else
+                        seq = seq + 1;
+                        c = rigCommandPack(seq, steps{k, 1}{1}, steps{k, 1}{2}, false, 3, 4, 0);
+                        [cmd, r, s] = rigCommandParse(c, 16, s);
+                    end
+                    [applied, status, w] = rigLinkWatchdog(cmd, r, w, testCase.Ts);
+                end
+            end
+        end
+    end
+end

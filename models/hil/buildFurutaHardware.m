@@ -1,22 +1,22 @@
 function buildFurutaHardware()
-%buildFurutaHardware Create models/hil/FurutaHardware.slx, the hardware harness (FP-71).
+%buildFurutaHardware Create models/hil/FurutaHardware.slx, the hardware harness (FP-71, FP-80).
 %   The same FurutaController as the simulation harness, between the rig's
 %   IO: the C drivers of models/hil/src read the arm encoder (ESP32 pulse
 %   counter) and the MT6701, and the motor gets a PWM duty and a direction.
+%   It runs on the board by itself (Hardware tab: Build, Deploy & Start, or
+%   rigBuild); the PC talks to it over the USB serial port with the rig
+%   console (rigConsole, RigLink), not External mode (FP-80).
 %     Sensors     counts to radians: theta0 with the encoder sign, theta1
 %                 from the pendulum raw angle with "hanging at start" = pi,
 %                 wrapped to (-pi, pi] as the conventions require
-%     Commands    Enable, SwingUp, Law, Theta0RefDeg: constants to tune in
-%                 Monitor & Tune (Enable starts at 0)
-%     CONTROL PANEL  dashboard switches, radio buttons, knob and slider bound
-%                 to those constants and to Actuator/MotorEnable and
-%                 MaxVoltage, plus mode and trip lamps and angle gauges, a
-%                 scope, health displays and STOP / PREPARE BUILD / SAVE RUN
-%                 buttons (FP-66)
-%     Monitoring  the signals of the panel, held at statsTs for the serial link
-%   The diagram is laid out Sense -> Decide -> Act, with Monitor below Act.
-%     Actuator    volts to PWM duty and DIR pin, through the inverse of the
-%                 measured driver map; MotorEnable = 0 forces the output to 0
+%     Link In     the command frames from the PC (rigCommandParse) and the
+%                 heartbeat rule (rigLinkWatchdog): MOTOR, ENABLE, SWING-UP,
+%                 law, MAX VOLTAGE and arm target; all off until the PC has
+%                 sent "off", and off again if no command comes for 0.5 s
+%     Actuator    the safety trip, then volts to PWM duty and DIR pin through
+%                 the inverse of the measured driver map; MOTOR off forces 0
+%     Link Out    one telemetry frame per step to the PC (rigTelemetryPack)
+%   The diagram is laid out Sense -> Decide -> Act, with the link below.
 %   Settings come from params/furutaParams.m and params/rigHardware.m; run
 %   this again after changing them. Start the rig with the pendulum hanging
 %   still: its zero is taken at the first sample.
@@ -42,11 +42,11 @@ new_system(model);
 set_param(model, HardwareBoard=H.board);
 set_param(model, SolverType="Fixed-step", Solver="FixedStepDiscrete", FixedStep="Ts", ...
     StopTime="inf", EnableMultiTasking="off", DataDictionary="FurutaInterface.sldd");
-set_param(model, ReturnWorkspaceOutputs="off");   % no "out" variable in External mode
-% The COM port as a dropdown choice ("Manually Select", e.g. COM3). With
-% "Manually Specify" and a bare number the External mode connection read the
-% "3" as the name of the symbols file and failed (FP-71, 2026-11-19).
+set_param(model, ReturnWorkspaceOutputs="off");
+% Runs on its own: no External mode (FP-80). The COM port is the dropdown
+% choice ("Manually Select", e.g. COM3) for the download.
 cs = getActiveConfigSet(model);
+set_param(cs, ExtMode="off");
 target = get_param(cs, "CoderTargetData");
 for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
     for source = connection + ["_port_source", "_port_source1"]
@@ -56,20 +56,16 @@ for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
     end
     target.HostBoardConnection.(connection + "_COMPort_select") = char(H.port);
 end
-target.ConnectionInfo.XCPonSerial.COMPort = 'rigExtModeArgs()';   % name the symbols file (FP-68)
 set_param(cs, "CoderTargetData", target);
-% The controller models compile their parameters (P, R, G) as tunable values,
-% so a changed value alone does not make a build rebuild them: run
-% prepareRigBuild before Monitor & Tune (FP-62). The model sets up the
-% session itself when it loads, and every Monitor & Tune build checks it,
-% including that params/ did not change since prepareRigBuild (FP-68).
-set_param(model, PostLoadFcn='rigSession("setup");', InitFcn='rigSession("check");');
+% The build folder and the current folder are set when the model loads (rigSession).
+set_param(model, PostLoadFcn='rigSession("setup");');
 ws = get_param(model, "ModelWorkspace");
 ws.DataSource = "MATLAB Code";
 ws.MATLABCode = sprintf(['P = furutaParams();    %% physical values, signs, driver map\n' ...
     'H = rigHardware();     %% pins and build settings\n' ...
     'io = H.io;             %% the numeric part, for the MATLAB Function blocks\n' ...
-    'Ts = P.Ts;             %% controller sample time\n']);
+    'Ts = P.Ts;             %% controller sample time\n' ...
+    'baud = rigLinkFormat().baud;   %% USB serial link to the rig console (FP-80)\n']);
 ws.reload;
 load_system("arduinolib");
 set_param(0, CurrentSystem=model);   % hardware blocks check pins against the current system's board
@@ -161,34 +157,64 @@ set_param(add_line(s, "ToRadians/2", "Pack/2", autorouting="smart"), Name="theta
 add_line(s, "Pack/1", "sensors/1", autorouting="smart");
 set_param(add_line(s, "Drivers/3", "failedReads/1", autorouting="smart"), Name="failedReads");
 set_param(add_line(s, "Drivers/4", "peakGapUs/1", autorouting="smart"), Name="peakGapUs");
+add_block("simulink/Sinks/Terminator", b("peakGapUsEnd"), Position=[260 196 280 214], ShowName="off");   % the PC computes it from gapUs
 set_param(add_line(s, "Drivers/5", "overruns/1", autorouting="smart"), Name="overruns");
 set_param(add_line(s, "Drivers/6", "gapUs/1", autorouting="smart"), Name="gapUs");
 add_line(s, "Drivers/6", "ToSeconds/1", autorouting="smart");
 set_param(add_line(s, "ToSeconds/1", "Pack/3", autorouting="smart"), Name="dt");
 
-%% Commands
-c = b("Commands");
-add_block("simulink/Ports & Subsystems/Subsystem", c, Position=[60 270 240 350], BackgroundColor=ioColour);
+%% Link In: the commands from the PC, with the heartbeat rule (FP-80)
+c = b("Link In");
+add_block("simulink/Ports & Subsystems/Subsystem", c, Position=[60 270 240 370], BackgroundColor=ioColour);
 delete_line(c, "In1/1", "Out1/1");
 delete_block(c + "/In1");
-set_param(c + "/Out1", Name="commands", Position=[480 113 510 127]);
-values = ["Enable", "false", "boolean"; "SwingUp", "false", "boolean"; ...
-    "Law", "ControlLaw.Lqr", "Enum: ControlLaw"; "Theta0RefDeg", "0", "double"];
-signal = ["enable", "swingUp", "law", "theta0Ref"];
-add_block("simulink/Signal Routing/Bus Creator", c + "/Pack", Position=[360 40 365 200], Inputs="4", ...
+set_param(c + "/Out1", Name="commands", Position=[560 63 590 77]);
+outs = ["motorEnable", "maxVoltage", "linkFlags", "cmdSeq"];
+for k = 1:numel(outs)
+    add_block("simulink/Sinks/Out1", c + "/" + outs(k), Position=[560 103 + 40*k 590 117 + 40*k]);
+end
+fcn(c + "/Receive", [80 40 300 300], [
+    "function [enable, swingUp, law, theta0Ref, motorEnable, maxVoltage, linkFlags, cmdSeq] = receive(Ts, baud)"
+    "% Reads the bytes the PC sent this step, decodes the command frames"
+    "% (rigCommandParse) and applies the heartbeat rule (rigLinkWatchdog):"
+    "% everything off until the PC has sent off, and off again, latched, after"
+    "% 0.5 s without a command. Nothing arrives in simulation on the PC."
+    "persistent parser watchdog"
+    "if isempty(parser)"
+    "    parser = rigCommandParserState();"
+    "    watchdog = rigLinkWatchdogState();"
+    "end"
+    "bytes = zeros(1, 64, 'uint8');"
+    "count = int32(0);"
+    "if coder.target('Rtw')"
+    "    src = coder.const(@feval, 'hilSourceFolder');"
+    "    coder.updateBuildInfo('addSourceFiles', 'rig_link.c', src);"
+    "    coder.updateBuildInfo('addIncludePaths', src);"
+    "    coder.cinclude('rig_link.h');"
+    "    count = coder.ceval('rigLinkRead', coder.wref(bytes), int32(64), int32(baud));"
+    "end"
+    "[command, received, parser] = rigCommandParse(bytes, double(count), parser);"
+    "[applied, status, watchdog] = rigLinkWatchdog(command, received, watchdog, Ts);"
+    "enable = applied.enable;"
+    "swingUp = applied.swingUp;"
+    "law = ControlLaw(double(applied.law));"
+    "theta0Ref = applied.theta0Ref;"
+    "motorEnable = applied.motor;"
+    "maxVoltage = applied.maxVoltage;"
+    "linkFlags = uint8(status.linkOk) + 2*uint8(status.latched);"
+    "cmdSeq = status.cmdSeq;"
+    "end"], ["Ts", "baud"], "", ["Ts", "baud"]);
+setOutputTypes(c + "/Receive", ["boolean", "boolean", "Enum: ControlLaw", "double", "double", "double", "uint8", "uint8"]);
+add_block("simulink/Signal Routing/Bus Creator", c + "/Pack", Position=[420 40 425 200], Inputs="4", ...
     OutDataTypeStr="Bus: CommandBus", NonVirtualBus="on");
+names = ["enable", "swingUp", "law", "theta0Ref"];
 for k = 1:4
-    add_block("simulink/Sources/Constant", c + "/" + values(k, 1), Position=[60 30 + 45*k 180 55 + 45*k], ...
-        Value=values(k, 2), OutDataTypeStr=values(k, 3), SampleTime="Ts");
+    set_param(add_line(c, "Receive/" + k, "Pack/" + k, autorouting="smart"), Name=names(k));
 end
-for k = 1:3
-    set_param(add_line(c, values(k, 1) + "/1", "Pack/" + k, autorouting="smart"), Name=signal(k));
-end
-% the arm target is set in degrees on the panel; the controller takes radians
-add_block("simulink/Math Operations/Gain", c + "/ToRadians", Gain="pi/180", Position=[230 205 270 225]);
-add_line(c, "Theta0RefDeg/1", "ToRadians/1", autorouting="smart");
-set_param(add_line(c, "ToRadians/1", "Pack/4", autorouting="smart"), Name="theta0Ref");
 add_line(c, "Pack/1", "commands/1", autorouting="smart");
+for k = 1:numel(outs)
+    set_param(add_line(c, "Receive/" + (4 + k), outs(k) + "/1", autorouting="smart"), Name=outs(k));
+end
 
 %% Controller: the same model the simulation harness runs
 add_block("simulink/Ports & Subsystems/Model", b("Controller"), ModelName="FurutaController", ...
@@ -204,10 +230,8 @@ add_block("simulink/Sources/In1", a + "/status", Position=[30 163 60 177]);
 add_block("simulink/Sources/In1", a + "/failedReads", Position=[30 213 60 227]);
 add_block("simulink/Sinks/Out1", a + "/trip", Position=[760 263 790 277]);
 add_block("simulink/Signal Routing/Bus Selector", a + "/State", Position=[100 160 105 180], OutputSignals="xHat");
-add_block("simulink/Sources/Constant", a + "/MotorEnable", Position=[40 290 120 310], Value="0", ...
-    SampleTime="Ts");
-add_block("simulink/Sources/Constant", a + "/MaxVoltage", Position=[40 250 120 270], ...
-    Value=string(H.io.maxVoltageStart), SampleTime="Ts");   % V, tune it in Monitor & Tune
+add_block("simulink/Sources/In1", a + "/maxVoltage", Position=[30 253 60 267]);   % from the PC (Link In)
+add_block("simulink/Sources/In1", a + "/MotorEnable", Position=[30 293 60 307]);
 % The software trip, independent of the controller (safetyTrip, FP-74)
 fcn(a + "/Trip", [180 160 360 300], [
     "function [uMotor, tripCode] = trip(u, xHat, failedReads, maxVoltage, motorEnable, io, Ts)"
@@ -226,7 +250,7 @@ add_line(a, "u/1", "Trip/1", autorouting="smart");
 add_line(a, "status/1", "State/1", autorouting="smart");
 add_line(a, "State/1", "Trip/2", autorouting="smart");
 add_line(a, "failedReads/1", "Trip/3", autorouting="smart");
-add_line(a, "MaxVoltage/1", "Trip/4", autorouting="smart");
+add_line(a, "maxVoltage/1", "Trip/4", autorouting="smart");
 add_line(a, "MotorEnable/1", "Trip/5", autorouting="smart");
 set_param(add_line(a, "Trip/1", "uMotor/1", autorouting="smart"), Name="uMotor");
 set_param(add_line(a, "Trip/2", "trip/1", autorouting="smart"), Name="tripCode");
@@ -245,160 +269,91 @@ setPin(a + "/DIR_to_MD10C", H.io.dirPin);
 set_param(add_line(a, "VoltsToPwm/1", "PWM_to_MD10C/1", autorouting="smart"), Name="pwmByte");
 set_param(add_line(a, "VoltsToPwm/2", "DIR_to_MD10C/1", autorouting="smart"), Name="dirPin");
 
-%% Taps: Goto tags where a signal is made, From blocks where Actuator and Monitoring use it,
-% so no line crosses the diagram (FP-66). The main flow below is wired.
+%% Link Out: one telemetry frame per step to the PC (FP-80)
+o = b("Link Out");
+add_block("simulink/Ports & Subsystems/Subsystem", o, Position=[820 250 980 380], BackgroundColor=ioColour);
+delete_line(o, "In1/1", "Out1/1");
+delete_block(o + "/Out1");
+inputs = ["sensors", "status", "u", "uMotor", "trip", "gapUs", "failedReads", "overruns", ...
+    "motorEnable", "commands", "linkFlags", "cmdSeq"];
+set_param(o + "/In1", Name=inputs(1), Position=[30 43 60 57]);
+for k = 2:numel(inputs)
+    add_block("simulink/Sources/In1", o + "/" + inputs(k), Position=[30 43 + 40*(k - 1) 60 57 + 40*(k - 1)]);
+end
+fcn(o + "/Send", [180 30 420 500], [
+    "function send(sensors, status, u, uMotor, trip, gapUs, failedReads, overruns, motorEnable, commands, linkFlags, cmdSeq, baud)"
+    "% Packs this step's telemetry frame (rigTelemetryPack) and hands it to the"
+    "% serial driver, which sends it in the background; a frame that does not"
+    "% fit the transmit buffer is dropped whole (the PC sees the gap)."
+    "persistent seq step"
+    "if isempty(seq)"
+    "    seq = 0;"
+    "    step = 0;"
+    "end"
+    "seq = mod(seq + 1, 65536);"
+    "step = step + 1;"
+    "flags = double(linkFlags) + 4*double(motorEnable ~= 0) + 8*double(commands.enable) + ..."
+    "    16*double(commands.swingUp) + 32*double(status.saturated) + 64*double(status.gateOpen);"
+    "frame = rigTelemetryPack(seq, step, [sensors.theta0 sensors.theta1], status.xHat, ..."
+    "    [status.uRequest u uMotor], [double(status.mode) double(trip) flags double(commands.law)], ..."
+    "    [double(gapUs) double(failedReads) double(overruns)], double(cmdSeq));"
+    "if coder.target('Rtw')"
+    "    src = coder.const(@feval, 'hilSourceFolder');"
+    "    coder.updateBuildInfo('addSourceFiles', 'rig_link.c', src);"
+    "    coder.updateBuildInfo('addIncludePaths', src);"
+    "    coder.cinclude('rig_link.h');"
+    "    coder.ceval('rigLinkWrite', coder.rref(frame), int32(numel(frame)), int32(baud));"
+    "end"
+    "end"], "baud", "", "baud");
+for k = 1:numel(inputs)
+    add_line(o, inputs(k) + "/1", "Send/" + k, autorouting="smart");
+end
+
+%% Taps: Goto tags where a signal is made, From blocks where it is used,
+% so no line crosses the diagram (FP-66). The main flow is wired.
 taps = ["Sensors/1", "sensors", "[260 94 330 110]"; "Sensors/2", "failedReads", "[260 118 330 134]"; ...
-    "Sensors/3", "peakGapUs", "[260 142 330 158]"; "Sensors/4", "overruns", "[260 166 330 182]"; ...
-    "Controller/2", "status", "[595 300 650 316]"; "Actuator/2", "trip", "[950 142 995 158]"];
+    "Sensors/4", "overruns", "[260 142 330 158]"; "Sensors/5", "gapUs", "[260 166 330 182]"; ...
+    "Link In/1", "commands", "[260 290 330 306]"; "Link In/2", "motorEnable", "[260 314 330 330]"; ...
+    "Link In/3", "maxVoltage", "[260 338 330 354]"; "Link In/4", "linkFlags", "[260 362 330 378]"; ...
+    "Link In/5", "cmdSeq", "[260 386 330 402]"; ...
+    "Controller/1", "u", "[595 276 650 292]"; "Controller/2", "status", "[595 300 650 316]"; ...
+    "Actuator/1", "uMotor", "[950 118 995 134]"; "Actuator/2", "trip", "[950 142 995 158]"];
 for k = 1:size(taps, 1)
     add_block("simulink/Signal Routing/Goto", b(taps(k, 2) + "Tap"), GotoTag=taps(k, 2), ...
         TagVisibility="local", Position=eval(taps(k, 3)), ShowName="off");
     add_line(model, taps(k, 1), taps(k, 2) + "Tap/1", autorouting="smart");
 end
 
-%% Wiring and logging
+%% Wiring
+add_line(model, "Sensors/3", "peakGapUsEnd/1", autorouting="smart");
 set_param(add_line(model, "Sensors/1", "Controller/1", autorouting="smart"), Name="sensors");
-set_param(add_line(model, "Commands/1", "Controller/2", autorouting="smart"), Name="commands");
+set_param(add_line(model, "Link In/1", "Controller/2", autorouting="smart"), Name="commands");
 set_param(add_line(model, "Controller/1", "Actuator/1", autorouting="smart"), Name="u");
 set_param(add_line(model, "Controller/2", "Actuator/2", autorouting="smart"), Name="status");
-addFrom(model, "failedReads", "Actuator/3", [680 149 740 165]);   % tapped from Sensors (Goto)
-logLine(model, "Actuator", 1, "uMotor");   % what reached the driver: clamped, 0 when tripped (FP-74)
-logLine(model, "Actuator", 2, "trip");
-logLine(model, "Controller", 1, "u");
-logLine(model, "Controller", 2, "status");
-logLine(model, "Sensors", 1, "sensors");
-logLine(model, "Sensors", 5, "gapUs");   % every step: the true sample times (FP-72)
-
-%% Monitoring: the signals of the panel, slowed to statsTs for the serial link (FP-66)
-addMonitoring(model);
-inputs = ["sensors", "failedReads", "peakGapUs", "overruns", "status", "trip"];
+addFrom(model, "failedReads", "Actuator/3", [680 149 740 165]);
+addFrom(model, "maxVoltage", "Actuator/4", [680 173 740 189]);
+addFrom(model, "motorEnable", "Actuator/5", [680 197 740 213]);
 for k = 1:numel(inputs)
-    y = 250 + round(130*(k - 0.5)/6);              % next to input k of Monitoring
-    addFrom(model, inputs(k), "Monitoring/" + k, [690 y - 8 760 y + 8]);
+    y = 250 + round(130*(k - 0.5)/numel(inputs));   % next to input k of Link Out
+    addFrom(model, inputs(k), "Link Out/" + k, [690 y - 5 760 y + 5]);
 end
 
-%% Sense -> Decide -> Act, and Monitor: the areas behind the blocks
-areas = {"SENSE: sensors and commands", [30 40 345 390], ioColour; ...
-    "DECIDE: FurutaController (as in simulation)", [360 40 655 390], "[0.85, 0.92, 1.0]"; ...
-    "ACT: safety trip and motor driver", [670 40 1005 210], ioColour; ...
-    "MONITOR: what the CONTROL PANEL shows", [670 225 1005 390], "[0.86, 0.95, 0.86]"};
+%% Sense -> Decide -> Act, and the link: the areas behind the blocks
+areas = {"SENSE: sensors and the PC's commands", [30 40 345 420], ioColour; ...
+    "DECIDE: FurutaController (as in simulation)", [360 40 655 420], "[0.85, 0.92, 1.0]"; ...
+    "ACT: safety trip and motor driver", [670 40 1005 220], ioColour; ...
+    "LINK: telemetry to the PC (rigConsole)", [670 235 1005 420], "[0.86, 0.95, 0.86]"};
 for k = 1:size(areas, 1)
     add_block("built-in/Area", b(areas{k, 1}), Position=areas{k, 2}, BackgroundColor=areas{k, 3});
 end
 
-addControlPanel(model, H);
-
 note = Simulink.Annotation(model + "/about");
 % one-line title; how to operate it is in the header of this file
-note.Text = "Hardware harness: FurutaController on the ESP32, operated from the CONTROL PANEL";
+note.Text = "Hardware harness: FurutaController on the ESP32, run by itself; operated from rigConsole over USB serial";
 note.Position = [20 -100 760 -70];
 note.HorizontalAlignment = "left";
 save_system(model, file);
 fprintf("Saved %s\n", file);
-end
-
-function addControlPanel(model, H)
-%addControlPanel Dashboard blocks to run the rig with clicks in Monitor & Tune (FP-66).
-%   Switches, radio buttons, a knob and a slider are bound to the Value of the
-%   Constant blocks in Commands and Actuator, so a click tunes them as typing
-%   did; the lamp, displays and gauges show the held (statsTs) signals.
-top = -560;                                     % above the "about" note
-add_block("built-in/Area", model + "/CONTROL PANEL", Position=[20 top 1320 -160], ...
-    BackgroundColor="[0.93, 0.95, 0.98]", FontSize="14");
-
-% operator controls, left to right in the order of a run
-row = top + 50;
-stop = button(model, "STOP", [40 row 140 row + 80], ...
-    ['set_param(''FurutaHardware/Actuator/MotorEnable'', ''Value'', ''0''); ' ...
-     'set_param(''FurutaHardware/Commands/Enable'', ''Value'', ''false''); ' ...
-     'set_param(''FurutaHardware/Commands/SwingUp'', ''Value'', ''false'');']);
-set_param(stop, BackgroundColor="red", ForegroundColor="white");   % MOTOR, ENABLE and SWING-UP off at once
-control(model, "MOTOR", "Toggle Switch", "Actuator/MotorEnable", [170 row 250 row + 80]);
-control(model, "ENABLE", "Toggle Switch", "Commands/Enable", [270 row 350 row + 80]);
-control(model, "SWING-UP", "Toggle Switch", "Commands/SwingUp", [370 row 450 row + 80]);
-law = control(model, "LAW", "Radio Button", "Commands/Law", [490 row 650 row + 90]);
-set_param(law, UseEnumeratedDataType="on", EnumeratedDataType="ControlLaw", ButtonGroupName="Balance law");
-knob = control(model, "MAX VOLTAGE (V)", "Knob", "Actuator/MaxVoltage", [690 row 790 row + 90]);
-set_param(knob, Limits=[0 1 11]);
-slider = control(model, "ARM TARGET (deg)", "Slider", "Commands/Theta0RefDeg", [830 row + 20 1100 row + 70]);
-set_param(slider, Limits=[-45 15 45]);
-button(model, "PREPARE BUILD", [1150 row 1290 row + 35], ...
-    ['if get_param(''FurutaHardware'', ''SimulationStatus'') == "stopped", prepareRigBuild(); ' ...
-     'else, warndlg(''Disconnect first: Prepare build changes and saves the model.'', ''Prepare build''); end']);
-button(model, "SAVE RUN", [1150 row + 45 1290 row + 80], ...
-    ['answer = inputdlg({''Test name (for example swingUp, balance)'', ''Note: what was done''}, ''Save run'', 1, {''swingUp'', ''''}); ' ...
-     'if ~isempty(answer), saveHardwareRun(answer{1}, answer{2}); end']);
-
-% what the rig is doing
-row = top + 170;
-monitor(model, "MODE", "Display", "Monitoring/modeHold", [40 row 200 row + 40]);
-modeLamp = monitor(model, "MODE COLOUR", "Lamp", "Monitoring/modeHold", [220 row 260 row + 40]);
-set_param(modeLamp, StateColors=struct(Value={0, 1, 2, 3, 4}, ...
-    Color={[0.6 0.6 0.6], [1 0.6 0], [0 0.75 0], [0.9 0 0], [0.2 0.4 1]}));   % Idle, SwingUp, Stabilize, SafeStop, Recover
-monitor(model, "TRIP", "Display", "Monitoring/tripHold", [300 row 380 row + 40]);
-tripLamp = monitor(model, "TRIP LAMP", "Lamp", "Monitoring/tripHold", [400 row 440 row + 40]);
-set_param(tripLamp, StateColors=struct(Value={0, 1, 2, 3, 4}, ...
-    Color={[0 0.75 0], [0.9 0 0], [0.9 0 0], [0.9 0 0], [0.9 0 0]}));        % green: armed; red: tripped
-% health of the link and the board
-monitor(model, "FAILED READS", "Display", "Monitoring/failedReadsHold", [40 row + 90 140 row + 120]);
-monitor(model, "OVERRUNS", "Display", "Monitoring/overrunsHold", [170 row + 90 270 row + 120]);
-monitor(model, "LONGEST STEP (us)", "Display", "Monitoring/peakGapUsHold", [300 row + 90 440 row + 120]);
-limit = rad2deg(H.io.tripArmLimit);
-arm = monitor(model, "ARM (deg)", "Gauge", "Monitoring/theta0_degHold", [480 row - 10 640 row + 150]);
-set_param(arm, Limits=[-180 30 180], ScaleColors=struct(Min={-180, limit}, Max={-limit, 180}, Color={[0.9 0 0], [0.9 0 0]}));
-pendulum = monitor(model, "PENDULUM (deg)", "Gauge", "Monitoring/theta1_degHold", [670 row - 10 830 row + 150]);
-set_param(pendulum, Limits=[-180 30 180], ScaleColors=struct(Min=-12, Max=12, Color=[0 0.75 0]));   % capture region
-% the last 10 s: pendulum angle and the voltage that reached the motor
-scope = model + "/PENDULUM (deg) AND MOTOR (V)";
-add_block("simulink_hmi_blocks/Dashboard Scope", scope, Position=[870 row - 10 1290 row + 150]);
-set_param(scope, Binding={signalAt(model, "Monitoring/theta1_degGain", 1), signalAt(model, "Actuator", 1)}, ...
-    TimeSpan="10", YLimits=[-20 20]);
-showName(scope);
-end
-
-function block = button(model, name, position, callback)
-%button A dashboard button that runs MATLAB code when clicked.
-block = model + "/" + name;
-add_block("simulink_hmi_blocks/Callback Button", block, Position=position);
-set_param(block, ButtonText=name, ClickFcn=callback);
-set_param(block, LabelPosition="Hide", ShowName="off");
-end
-
-function addMonitoring(model)
-%addMonitoring The signals the panel shows, in one subsystem (FP-66): the angles in degrees,
-%   and every display slowed to statsTs with a Zero-Order Hold for the serial link. The
-%   health counters are logged by name for saveHardwareRun.
-m = model + "/Monitoring";
-add_block("simulink/Ports & Subsystems/Subsystem", m, Position=[820 250 980 380], BackgroundColor="[0.86, 0.95, 0.86]");
-delete_line(m, "In1/1", "Out1/1");
-delete_block(m + "/Out1");
-inputs = ["sensors", "failedReads", "peakGapUs", "overruns", "status", "trip"];
-set_param(m + "/In1", Name=inputs(1), Position=[30 43 60 57]);
-for k = 2:numel(inputs)
-    add_block("simulink/Sources/In1", m + "/" + inputs(k), Position=[30 43 + 60*(k - 1) 60 57 + 60*(k - 1)]);
-end
-add_block("simulink/Signal Routing/Bus Selector", m + "/Angles", Position=[110 30 115 70], OutputSignals="theta0,theta1");
-add_line(m, "sensors/1", "Angles/1", autorouting="smart");
-add_block("simulink/Signal Routing/Bus Selector", m + "/Mode", Position=[110 280 115 300], OutputSignals="mode");
-add_line(m, "status/1", "Mode/1", autorouting="smart");
-show = {"Angles/1", "theta0_deg", "180/pi"; "Angles/2", "theta1_deg", "180/pi"; "failedReads/1", "failedReads", ""; ...
-    "peakGapUs/1", "peakGapUs", ""; "overruns/1", "overruns", ""; "Mode/1", "mode", ""; "trip/1", "trip", ""};
-for k = 1:size(show, 1)
-    y = 30 + 60*(k - 1);
-    source = show{k, 1};
-    if show{k, 3} ~= ""
-        add_block("simulink/Math Operations/Gain", m + "/" + show{k, 2} + "Gain", Gain=show{k, 3}, Position=[180 y 220 y + 30]);
-        add_line(m, source, show{k, 2} + "Gain/1", autorouting="smart");
-        source = show{k, 2} + "Gain/1";
-    end
-    add_block("simulink/Discrete/Zero-Order Hold", m + "/" + show{k, 2} + "Hold", SampleTime="io.statsTs", Position=[280 y 310 y + 30]);
-    add_line(m, source, show{k, 2} + "Hold/1", autorouting="smart");
-    add_block("simulink/Sinks/Terminator", m + "/" + show{k, 2} + "End", Position=[360 y + 5 380 y + 25]);
-    add_line(m, show{k, 2} + "Hold/1", show{k, 2} + "End/1", autorouting="smart");
-    if any(show{k, 2} == ["failedReads", "peakGapUs", "overruns"])
-        logLine(m, show{k, 2} + "Hold", 1, show{k, 2});
-    end
-end
 end
 
 function addFrom(model, tag, destination, position)
@@ -406,36 +361,6 @@ function addFrom(model, tag, destination, position)
 name = tag + "To" + extractBefore(destination, "/");
 add_block("simulink/Signal Routing/From", model + "/" + name, GotoTag=tag, Position=position, ShowName="off");
 add_line(model, name + "/1", destination, autorouting="smart");
-end
-
-function spec = signalAt(model, block, port)
-spec = Simulink.HMI.SignalSpecification;
-spec.BlockPath = Simulink.BlockPath(char(model + "/" + block));
-spec.OutputPortIndex = port;
-end
-
-function block = control(model, name, type, target, position)
-%control A dashboard control bound to the Value of a Constant block.
-block = model + "/" + name;
-add_block("simulink_hmi_blocks/" + type, block, Position=position);
-binding = Simulink.HMI.ParamSourceInfo;
-binding.BlockPath = Simulink.BlockPath(char(model + "/" + target));
-binding.ParamName = 'Value';
-set_param(block, Binding=binding);
-showName(block);
-end
-
-function showName(block)
-% the block name ("MOTOR") under the block instead of the binding ("MotorEnable:Value")
-set_param(block, LabelPosition="Hide", ShowName="on", FontSize="10");   % the same size under every block
-end
-
-function block = monitor(model, name, type, source, position)
-%monitor A dashboard display bound to output 1 of a block of the model.
-block = model + "/" + name;
-add_block("simulink_hmi_blocks/" + type, block, Position=position);
-set_param(block, Binding=signalAt(model, source, 1));
-showName(block);
 end
 
 function fcn(path, position, lines, parameters, outputType, nonTunable)
@@ -465,11 +390,6 @@ if outputType ~= ""
 end
 end
 
-function logLine(model, block, port, name)
-handles = get_param(model + "/" + block, "PortHandles");
-set_param(handles.Outport(port), DataLogging="on", DataLoggingNameMode="Custom", DataLoggingName=name);
-end
-
 function setPin(blockPath, pin)
 parameters = string(fieldnames(get_param(blockPath, "DialogParameters")));
 pinParameter = parameters(contains(lower(parameters), "pin"));
@@ -485,5 +405,16 @@ try
     end
 catch err
     warning("buildFurutaHardware:pwm", "PWM frequency left at its default: %s", err.message);
+end
+end
+
+function setOutputTypes(path, types)
+%setOutputTypes Data types of the outputs of a MATLAB Function block, in port order.
+chart = find(sfroot, "-isa", "Stateflow.EMChart", "Path", char(path));
+outputs = find(chart, "-isa", "Stateflow.Data", "Scope", "Output");
+[~, order] = sort(arrayfun(@(d) d.Port, outputs));
+outputs = outputs(order);
+for k = 1:numel(outputs)
+    outputs(k).DataType = char(types(k));
 end
 end
