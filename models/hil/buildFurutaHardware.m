@@ -59,7 +59,10 @@ end
 set_param(cs, "CoderTargetData", target);
 % The controller models compile their parameters (P, R, G) as tunable values,
 % so a changed value alone does not make a build rebuild them: run
-% prepareRigBuild before Monitor & Tune (FP-62).
+% prepareRigBuild before Monitor & Tune (FP-62). The model sets up the
+% session itself when it loads, and every Monitor & Tune build checks it,
+% including that params/ did not change since prepareRigBuild (FP-68).
+set_param(model, PostLoadFcn='rigSession("setup");', InitFcn='rigSession("check");');
 ws = get_param(model, "ModelWorkspace");
 ws.DataSource = "MATLAB Code";
 ws.MATLABCode = sprintf(['P = furutaParams();    %% physical values, signs, driver map\n' ...
