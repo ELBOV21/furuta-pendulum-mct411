@@ -1,5 +1,5 @@
 param([string]$Port = "COM3", [int]$Seconds = 20)
-# Usage (from the project root): powershell -ExecutionPolicy Bypass -File modelshiligLinkProbe.ps1 -Seconds 60
+# Usage (from the project root): powershell -ExecutionPolicy Bypass -File models\hil\rigLinkProbe.ps1 -Seconds 60
 # Close the rig console first: only one program can hold the port. FP-80, 2026-11-27: 117971 frames
 # in 590 s, none lost or bad, longest step 5020 us.
 # Probe the rig's serial link without MATLAB: sends "all off" commands at 10 Hz,
