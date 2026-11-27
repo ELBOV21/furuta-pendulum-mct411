@@ -12,7 +12,8 @@ function out = loadHardwareRun(file, opts)
 %                     true (the rig has them all), gains, push = zeros(1, 4)
 %                     (no scripted pushes on the rig)
 %   and one more field, hardware: the step gaps, the voltage that reached
-%   the driver (uMotor) and the trip code, health counters, note, git
+%   the driver (uMotor) and the trip code, the arm target and MAX VOLTAGE
+%   applied (theta0Ref in rad, maxVoltage in V; recorded since FP-87), health counters, note, git
 %   commit, file and the parameters that were saved with the run.
 %   file is a path, or a name in the project's data folder.
 %
@@ -62,7 +63,8 @@ end
 out.settings = struct(scenario=string(test), law=run.controlLaw, plant="hardware", ...
     x0=out.x(1, :)', stopTime=t(end), quantisation=true, driver=true, stickSlip=true, backlash=true, gains=run.gains, ...
     push=zeros(1, 4));
-out.hardware = struct(gapUs=run.gapUs(keep), uMotor=run.uMotor(keep), trip=run.trip(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
+out.hardware = struct(gapUs=run.gapUs(keep), uMotor=run.uMotor(keep), trip=run.trip(keep), ...
+    theta0Ref=run.theta0Ref(keep), maxVoltage=run.maxVoltage(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
     overruns=run.overruns, law=string(run.law), note=string(run.note), gitCommit=string(run.gitCommit), ...
     gitDirty=run.gitDirty, recorded=run.recorded, params=run.params, file=string(file), window=opts.Window);
 end
@@ -74,6 +76,12 @@ for name = ["saturated", "gapUs", "uMotor", "trip"]
     if ~isfield(run, name)
         run.(name) = NaN(n, 1);
     end
+end
+if ~isfield(run, "theta0Ref")
+    run.theta0Ref = zeros(n, 1);          % before FP-87 the arm target was not recorded; mostly 0
+end
+if ~isfield(run, "maxVoltage")
+    run.maxVoltage = NaN(n, 1);
 end
 defaults = struct(overruns=NaN, controlLaw=ControlLaw.Lqr, params=struct([]), gitDirty=false, ...
     source="", note="", recorded=NaT);

@@ -2,7 +2,7 @@ function [frames, rest, badFrames] = rigTelemetryParse(bytes)
 %rigTelemetryParse Decode the telemetry frames in a stream of bytes from the rig (FP-80, PC side).
 %   [frames, rest, badFrames] = rigTelemetryParse(bytes) decodes every
 %   complete frame with a good CRC in the uint8 vector bytes. frames has one
-%   row per frame, columns as RigLink.Columns (seq, step, theta0, theta1,
+%   row per frame, columns as RigLink.TelemetryColumns (seq, step, theta0, theta1,
 %   xHat1..4, uRequest, u, uMotor, mode, trip, flags, law, gapUs,
 %   failedReads, overruns, cmdSeq), as double. rest is the tail that may
 %   start a frame (prepend it to the next bytes). badFrames counts complete
