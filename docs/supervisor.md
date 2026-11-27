@@ -20,7 +20,7 @@ The supervisor decides which law drives the motor: none, the swing-up, a balance
 | Guard | True when | Numbers |
 |---|---|---|
 | `pastArmLimit` | \|θ0\| > `P.theta0Limit` | 150° |
-| `inCapture` | \|θ1\| ≤ `R.captureTheta1`, the pendulum slower than `R.captureDtheta1` (or moving toward upright and slower than `R.captureDtheta1Toward`), \|θ0\| ≤ `R.captureTheta0` and \|θ̇0\| ≤ `R.captureDtheta0` | 20°, 3 rad/s (5 toward), 30°, 4 rad/s |
+| `inCapture` | \|θ1\| ≤ `R.captureTheta1`, the pendulum slower than `R.captureDtheta1` (or moving toward upright and slower than `R.captureDtheta1Toward`), \|θ0\| ≤ `R.captureTheta0` and \|θ̇0\| ≤ `R.captureDtheta0` | 20°, 3 rad/s (5 toward), 40°, 6.5 rad/s |
 | `fallen` | \|θ1\| > `R.fallTheta1`, whatever the speed | 30° |
 | `headingPastLimit` | \|θ0\| > `R.recoverTheta0`, or the arm would stop past it if braked now at `R.recoverBrake`: \|θ0 + θ̇0\|θ̇0\|/(2·brake)\| > `R.recoverTheta0` | 100°, 60 rad/s² |
 | `armCentred` | \|θ0\| ≤ `R.recoverDoneTheta0` and \|θ̇0\| ≤ `R.recoverDoneDtheta0` | 10°, 0.5 rad/s |
@@ -90,9 +90,12 @@ No chatter comes from the design, not from a filter: the way back from each mode
 
 It passes with the designed gains and with the gentler rig gains (FP-62).
 
-## Known issue: the swing-up can stall near upright
+## The swing-up stall near upright (FP-67, FP-68)
 
 Found while building the closed-loop test. After a fall or a Recover, the swing-up sometimes settles into a cycle: the pendulum turns back about 10° short of upright, on alternate sides, while the arm swings ±30° and passes those moments at about 6 rad/s, moving outward. The catch rule refuses every one of them, rightly: a catch with the arm moving out at 49° ran to the trip on the rig (FP-66). The energy dips to −0.44 and comes back each cycle. About one restart in four stalls like this in simulation, whichever balance law is selected (it happens in SwingUp).
 
-- `R.captureDtheta0` was raised from 3 to 4 rad/s: the first pass after a fall is often at 3.1 rad/s, and catching it ended the stall in every case tried. On the backlash plant 3 and 4 give the same catches.
-- That does not remove the cycle. Changing single swing-up knobs (`e0`, `wc`, `zc`, `aPump`) moved the problem but none was better everywhere. Fixing it belongs to the swing-up tuning (FP-68), with rig runs.
+- FP-67 raised `R.captureDtheta0` from 3 to 4 rad/s: the first pass after a fall is often at 3.1 rad/s. That did not remove the cycle.
+- FP-68 found the same cycle on the rig's setup (backlash plant, rig gains, 11 V): the pendulum arrives 6–9° from upright and nearly still, every pass, with the arm at 32–38° and 5–6 rad/s. With 30° / 4 rad/s half of 10 swing-ups from hanging were never caught. The arm limits of the catch are now **40° and 6.5 rad/s**; those catches all held, and Recover brakes one that still runs out.
+- With 4° of gear play the pumping at 90 rad/s² left the energy below −0.25: the pendulum never got near upright. `aPump` is now **120 rad/s²**.
+- Together: 19 of 20 swing-ups from hanging caught within 10 s on the backlash plant (2–4° of play, pendulum offset −1.4 to +0.4°, start swing up to ±6°), all held, the arm at most 100°. The one miss spun over the top with the arm parked at −50°.
+- The proof is on the rig: `analysis/swingUpAttempts.m` counts the attempts of a saved run. Run R (2026-11-22, before FP-66) scored 20 of 30 (67 %).
