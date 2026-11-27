@@ -35,7 +35,8 @@ function buildSupervisorChart()
 %   starts enabled near upright starts in Stabilize).
 %
 %   It also adds the voltage path of Recover (addRecoverPath, once).
-%   tFurutaController checks the modes.
+%   tSupervisor tests every transition (table in docs/supervisor.md);
+%   tFurutaController checks the modes in the harness.
 
 mdl = "FurutaController";
 sub = mdl + "/Supervisor";
