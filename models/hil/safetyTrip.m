@@ -30,8 +30,10 @@ function [uMotor, state] = safetyTrip(u, theta0, dtheta0, failedReads, maxVoltag
 %   motorEnable = 0 always gives uMotor = 0 and clears any trip.
 %   Start with state = safetyTrip() (no arguments).
 %
-%   A software trip for the hardware runs. It does not replace the physical
-%   emergency stop or the other faults of FP-60.
+%   A software trip for the hardware runs, one of the protections of FP-60
+%   with the supervisor's SafeStop and Recover and the link's heartbeat
+%   (rigLinkWatchdog). There is no hardware emergency stop (team decision):
+%   the 12 V switch is the manual stop. docs/rig-checklist.md lists them.
 
 if nargin == 0
     uMotor = struct(code=0, pinnedSteps=0, failedReads=-1, fastSteps=0, quietSteps=0);
