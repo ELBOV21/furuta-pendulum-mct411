@@ -314,6 +314,7 @@ lines = [ ...
     "G.resetTheta1 = deg2rad(" + round(rad2deg(G.resetTheta1)) + ");   % rad, the arm integral is held at 0 while |theta1| is larger (not balancing)"
     "G.uc = " + G.uc + ";   % V, friction compensation"
     "G.uSmooth = " + G.uSmooth + ";   % V, smoothing of the compensation sign"
+    "G = rigOverride(G, ""pid"");   % the rig runs its own values when gainSet is ""rig"" (params/rigGains.m)"
     "end"];
 writelines(lines, file);
 end

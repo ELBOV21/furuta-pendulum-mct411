@@ -28,7 +28,7 @@ Tests: `tests/tHardwareIO.m` (the conversions), `tests/tRigLink.m` (frames, pars
 ## Running it (FP-80: no Monitor & Tune)
 
 1. **12 V off.** The pendulum hangs still (its zero is taken at the first sample), the arm in the middle of its travel (its zero is where it stands).
-2. **Build and load** (only after a change in `params/` or the model): `rigBuild`. Close the rig console first: the download needs the port. 3 to 10 minutes.
+2. **Build and load** (only after a change in `params/` or the model): `rigBuild`. The board gets the rig values of `params/rigGains.m`, not the simulation design (see `params/README.md`). Close the rig console first: the download needs the port. 3 to 10 minutes.
 3. **`rigConsole`**, then **CONNECT**. Every switch starts OFF. Check: Mode Idle, frames counting, lost 0, bad 0.
 4. **12 V on.** Choose the law and MAX VOLTAGE, then MOTOR on, ENABLE on (and SWING-UP for a swing-up). **STOP** switches all three off at once. Keep a hand on the 12 V switch: it is still the emergency stop.
 5. **RECORD** to start a run; press it again to save it into `data/`. Later: `out = loadHardwareRun("<file name>")`, `checkRequirements(out)`, `swingUpAttempts(out)`.

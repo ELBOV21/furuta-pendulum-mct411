@@ -243,6 +243,7 @@ lines = [ ...
     "G.K = " + mat2str(G.K, 6) + ";   % V/rad, V/rad, V/(rad/s), V/(rad/s)"
     "G.uc = " + G.uc + ";   % V, friction compensation"
     "G.uSmooth = " + G.uSmooth + ";   % V, smoothing of the compensation sign"
+    "G = rigOverride(G, ""lqr"");   % the rig runs its own values when gainSet is ""rig"" (params/rigGains.m)"
     "end"];
 writelines(lines, file);
 end

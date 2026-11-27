@@ -12,4 +12,5 @@ G.iLimit = 3;   % V, clamp on the arm integral (anti-windup)
 G.resetTheta1 = deg2rad(30);   % rad, the arm integral is held at 0 while |theta1| is larger (not balancing)
 G.uc = 1.8;   % V, friction compensation
 G.uSmooth = 0.2;   % V, smoothing of the compensation sign
+G = rigOverride(G, "pid");   % the rig runs its own values when gainSet is "rig" (params/rigGains.m)
 end

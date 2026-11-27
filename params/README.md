@@ -9,3 +9,12 @@ Physical and controller parameters as plain-text `.m` files. This is the single 
 - `polePlacementGains.m` (ticket FP-48): the pole-placement gain K, the friction compensation `uc` and its smoothing `uSmooth`. Written by `analysis/polePlacementDesign.m`; do not edit by hand.
 - `lqrGains.m` (ticket FP-49): the LQR gain K, the friction compensation `uc` and its smoothing `uSmooth`. Written by `analysis/lqrDesign.m`; do not edit by hand.
 - Names follow [docs/conventions.md](../docs/conventions.md).
+
+## Design values and rig values (FP-62)
+
+The gain files and `controlRequirements.m` give the **simulation design** (the report's numbers), which every simulation, design script and test uses. The rig runs gentler values for the gearbox play and the pendulum zero error: they are in **`rigGains.m`**, with the reasons.
+
+- `gainSet.m`: "design" (the default, also after a MATLAB restart) or "rig". `gainSet("rig")` makes `lqrGains`, `pidGains`, `polePlacementGains` and `controlRequirements` give the rig values; `gainSet("design")` sets them back.
+- `rigOverride.m`: the last line of those four files; replaces the fields listed in `rigGains.m` when the choice is "rig". The design scripts write that line too, so running them keeps the rig values.
+- `models/hil/rigBuild` builds the board with "rig" and sets "design" back afterwards; `saveHardwareRun` stores the rig gains with a rig run.
+

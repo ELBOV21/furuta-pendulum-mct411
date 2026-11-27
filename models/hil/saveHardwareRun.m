@@ -59,7 +59,9 @@ if run.law == ""
 end
 run.gains = opts.Gains;
 if isempty(run.gains)
+    previous = gainSet("rig");                 % a rig run ran the rig's values (params/rigGains.m)
     run.gains = lawGains(run.controlLaw);
+    gainSet(previous);
 end
 run.params = furutaParams();
 run.note = note;
