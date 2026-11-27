@@ -32,9 +32,11 @@ R.captureDtheta1 = 3;                  % rad/s, and |dtheta1| below this (confir
 R.captureDtheta1Toward = 5;            % rad/s, a pendulum moving toward upright is caught up to this speed: the
                                        % swing-up arrives at about 5 rad/s and spun over the top up to 65 times
                                        % when only 2 rad/s was accepted (run Q); held from 12 deg at 5 rad/s
-R.captureDtheta0 = 3;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
+R.captureDtheta0 = 4;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
                                        % arm at 5.3 rad/s swung it to 136 deg before the balance law
-                                       % stopped it (backlash plant, FP-64)
+                                       % stopped it (backlash plant, FP-64). 4, not 3: after a fall the
+                                       % swing-up could settle into a cycle with the pendulum near upright
+                                       % and the arm passing at 3.1-6 rad/s, never caught (FP-67)
 R.captureTheta0 = deg2rad(30);         % rad, ... and the arm near the middle: a catch with the arm at 49 deg,
                                        % moving out, asked 18-27 V and ran to the 120 deg trip (rig, FP-66)
 
