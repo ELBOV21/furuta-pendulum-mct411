@@ -1,34 +1,24 @@
 function prepareRigBuild(opts)
 %prepareRigBuild Get MATLAB ready for a FurutaHardware build, with the current parameters (FP-62).
-%   prepareRigBuild() does what a Monitor & Tune session of
-%   models/hil/FurutaHardware.slx needs, once per session and again after
-%   any change in params/:
-%     - clears NoDefaultCurrentDirectoryInExePath (the build fails on the
-%       team's PC without it)
-%     - sends the generated code and caches to rigHardware().buildFolder
-%       (the path must not contain spaces)
-%     - deletes the compiled controller models in that folder, so the next
-%       build makes them again from the current params/
+%   prepareRigBuild() is the first half of rigBuild (which also builds and
+%   loads the board); run it alone before a Build, Deploy & Start from the
+%   Hardware tab:
+%     - the session setup of rigSession: build folder (no spaces), current
+%       folder, the build's environment variable, the COM port choice
+%     - deletes the compiled controller models in the build folder, so the
+%       next build makes them again from the current params/
 %     - reloads the gains of the loaded controller models (they keep the
-%       values from when they loaded) and prints the law and gains the
-%       build puts on the board
-%     - sets MotorEnable and Enable of FurutaHardware to 0, and its COM port
-%       back to "Manually Select" (a bare number breaks External mode)
-%     - makes the project root the current folder, where External mode
-%       finds the symbols file of the build
+%       values from when they loaded) and prints the gains the build puts
+%       on the board
 %   prepareRigBuild(StopHelpers=true) also stops the board-discovery
-%   helpers that earlier builds left running (Windows only, see below). Off
-%   by default: on 2026-11-22 External mode stopped connecting after it had
-%   stopped 1 and then 5 of them (the build cleared the COM3 choice, as if
-%   the support package no longer saw the board); a live helper may be
-%   among them. Use it only with no Monitor & Tune session planned.
+%   helpers that earlier builds left running (Windows only, see below).
 %
-%   Why the last step: the controller models compile their parameters (P, R,
-%   G) as tunable values, and Simulink rebuilds a referenced model only when
-%   its structure changes. On 2026-11-21 a new capture region in
-%   controlRequirements never reached the board. Forcing every rebuild
-%   instead made External mode refuse to connect, and inlining the values
-%   stopped runScenario's per-run overrides working in simulation.
+%   Why the controller models: they compile their parameters (P, R, G) as
+%   tunable values, and Simulink rebuilds a referenced model only when its
+%   structure changes. On 2026-11-21 a new capture region in
+%   controlRequirements never reached the board this way.
+%   The MOTOR, ENABLE and SWING-UP switches are no longer in the model: the
+%   board starts with them off and takes them from the rig console (FP-80).
 %
 %   Why the helpers: every board build runs the support package's
 %   arduino-cli, which starts pluggable_discovery.py (from the RP2040 core,
@@ -72,32 +62,21 @@ for name = controllers
         end
     end
 end
-% A run leaves MotorEnable and Enable at the values set during it, and a
-% saved 1 makes the motor live as soon as the program starts: start at 0.
 if bdIsLoaded("FurutaHardware")
     ws = get_param("FurutaHardware", "ModelWorkspace");
     ws.reload;                                   % H = rigHardware(): trip limits, pins
-    set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
-    set_param("FurutaHardware/Commands/Enable", "Value", "false");
-    set_param("FurutaHardware/Commands/SwingUp", "Value", "false");   % the swing-up starts only when switched on
-    save_system("FurutaHardware");
 end
-paramsStamp("write");    % each Monitor & Tune build checks params/ against this (rigSession)
-fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0, SwingUp 0.\n", ...
+fprintf("Ready to build: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped.\n", ...
     H.buildFolder, removed, stopped);
 printBuildGains();
 end
 
 function printBuildGains()
-%printBuildGains The law and gains the next build puts on the board, from the files.
-law = "?";
-if bdIsLoaded("FurutaHardware")
-    law = string(get_param("FurutaHardware/Commands/Law", "Value"));
-end
+%printBuildGains The gains the next build puts on the board, from the files.
 G = pidGains();
 L = lqrGains();
 K = polePlacementGains();
-fprintf("Law on the board: %s\n", law);
+fprintf("Gains on the board (the law is chosen in the rig console):\n");
 fprintf("  PID: Kp1 %.4g, Kd1 %.4g | Kp0 %.4g, Ki0 %.4g, Kd0 %.4g | uc %.3g V\n", G.Kp1, G.Kd1, G.Kp0, G.Ki0, G.Kd0, G.uc);
 fprintf("  LQR: K %s, uc %.3g V\n", mat2str(L.K, 4), L.uc);
 fprintf("  Pole placement: K %s, uc %.3g V\n", mat2str(K.K, 4), K.uc);

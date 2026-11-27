@@ -30,6 +30,9 @@ function file = saveHardwareRun(test, note, opts)
 %     Law     override the law in the file name (for example "none")
 %     Gains   override the gains to store
 %     Folder  where to save (default the project's data folder)
+%     Run     a run recorded by the rig console (RigLink.toRun, FP-80)
+%             instead of the Data Inspector: the struct with the signal
+%             fields above plus controlLaw and source
 
 arguments
     test (1,1) string {mustBeNonzeroLengthText}
@@ -37,8 +40,50 @@ arguments
     opts.Law (1,1) string = ""
     opts.Gains struct = struct([])
     opts.Folder (1,1) string = fullfile(currentProject().RootFolder, "data")
+    opts.Run struct = struct([])
 end
 
+if ~isempty(opts.Run)
+    run = opts.Run;
+    t = run.t;
+else
+    run = fromDataInspector();
+    t = run.t;
+end
+run.law = opts.Law;
+if run.law == ""
+    run.law = string(run.controlLaw);
+    if all(run.mode == double(ControlMode.Idle))
+        run.law = "none";
+    end
+end
+run.gains = opts.Gains;
+if isempty(run.gains)
+    run.gains = lawGains(run.controlLaw);
+end
+run.params = furutaParams();
+run.note = note;
+root = currentProject().RootFolder;
+[~, commit] = system("git -C """ + root + """ rev-parse --short HEAD");
+[~, changes] = system("git -C """ + root + """ status --porcelain --untracked-files=no");
+run.gitCommit = strtrim(commit);
+run.gitDirty = strtrim(changes) ~= "";
+run.recorded = datetime("now");
+
+stem = string(datetime("today"), "yyyy-MM-dd") + "_" + lower(run.law) + "_" + test + "_run";
+n = 1;
+while isfile(fullfile(opts.Folder, stem + n + ".mat"))
+    n = n + 1;
+end
+file = fullfile(opts.Folder, stem + n + ".mat");
+save(file, "run");
+fprintf("Saved %s: %.0f s, %g failed reads, %g overruns, longest step %g us%s\n", ...
+    file, t(end), run.failedReads, run.overruns, run.peakGapUs, ...
+    string(repmat(" (uncommitted changes)", 1, run.gitDirty)));
+end
+
+function run = fromDataInspector()
+% The latest Monitor & Tune run in the Data Inspector, in the run format.
 [signals, source] = latestHardwareRun();
 base = signals("sensors.theta0");
 t = base.Time;
@@ -61,39 +106,8 @@ run.trip = at("trip");
 run.failedReads = max(last("failedReads"), last("failedReadsHold:1"), "omitnan");
 run.peakGapUs = max(last("peakGapUs"), last("peakGapUsHold:1"), "omitnan");
 run.overruns = max(last("overruns"), last("overrunsHold:1"), "omitnan");
-
 run.controlLaw = commandedLaw();
-run.law = opts.Law;
-if run.law == ""
-    run.law = string(run.controlLaw);
-    if all(run.mode == double(ControlMode.Idle))
-        run.law = "none";
-    end
-end
-run.gains = opts.Gains;
-if isempty(run.gains)
-    run.gains = lawGains(run.controlLaw);
-end
-run.params = furutaParams();
-run.note = note;
 run.source = source;
-root = currentProject().RootFolder;
-[~, commit] = system("git -C """ + root + """ rev-parse --short HEAD");
-[~, changes] = system("git -C """ + root + """ status --porcelain --untracked-files=no");
-run.gitCommit = strtrim(commit);
-run.gitDirty = strtrim(changes) ~= "";
-run.recorded = datetime("now");
-
-stem = string(datetime("today"), "yyyy-MM-dd") + "_" + lower(run.law) + "_" + test + "_run";
-n = 1;
-while isfile(fullfile(opts.Folder, stem + n + ".mat"))
-    n = n + 1;
-end
-file = fullfile(opts.Folder, stem + n + ".mat");
-save(file, "run");
-fprintf("Saved %s: %.0f s, %g failed reads, %g overruns, longest step %g us%s\n", ...
-    file, t(end), run.failedReads, run.overruns, run.peakGapUs, ...
-    string(repmat(" (uncommitted changes)", 1, run.gitDirty)));
 end
 
 function [signals, source] = latestHardwareRun()

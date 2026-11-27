@@ -4,28 +4,42 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 
 | File | What it gives |
 |---|---|
-| `FurutaHardware.slx` | The harness. **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (volts to PWM duty and DIR pin). **Commands** (Enable, SwingUp, Law, Theta0Ref) and **Actuator/MotorEnable** are constants to tune in Monitor & Tune; both start at 0, so the motor output is forced to zero. Logs `sensors`, `status`, `u` and `gapUs` (the measured time since the previous step, also passed to the controller as `dt` in SensorBus); displays the angles, the mode, failed reads, the longest step gap and the overruns (steps later than `overrunGapUs` in `params/rigHardware.m`) |
+| `FurutaHardware.slx` | The harness, run by the board on its own (FP-80). **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (safety trip, volts to PWM duty and DIR pin). **Link In** reads the PC's commands (MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target) with the heartbeat rule; **Link Out** sends one telemetry frame per step. No External mode |
 | `buildFurutaHardware.m` | Builds `FurutaHardware.slx` from `params/furutaParams.m` and `params/rigHardware.m`. Run it again after changing them. It also sets the controller models to the ESP32 board: every model in a model-reference hierarchy built for a target must use the same toolchain (in the simulation harness they still run on the PC) |
 | `safetyTrip.m` | The software trip in Actuator, between the controller and the driver: clamps the voltage to **MaxVoltage** and cuts it if the arm passes `tripArmLimit`, stays faster than `tripArmSpeed` for `tripSpeedTime`, a sensor read fails, or the voltage stays pinned at MaxVoltage longer than `tripPinnedTime` (`params/rigHardware.m`). The **trip** display gives the reason (1 to 4). It re-arms by itself after `rearmTime` with the arm back inside `rearmArmLimit`, slower than `rearmSpeed` and the controller asking for 0 V (pendulum fallen): lift the pendulum again for the next try, no MotorEnable toggle needed. If the arm stopped past the re-arm limit, push it back by hand. A sensor fault (3) stays until MotorEnable goes to 0, which always cuts the motor. Not the emergency stop of FP-58/FP-60 |
 | `countsToAngles.m` | Encoder counts and the MT6701 raw angle to θ0 and θ1 (rad), with the pendulum zero taken from the hanging reading |
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
-| `saveHardwareRun.m` | Saves the latest Monitor & Tune run from the Data Inspector into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat` (simulation runs made since are skipped). The law comes from Commands/Law, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
+| `saveHardwareRun.m` | Saves a run into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat`: one recorded by the rig console (`Run=`), or the latest Monitor & Tune run in the Data Inspector (older runs). The law is the one used most, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
 | `loadHardwareRun.m` | Loads a saved run with the fields of `runScenario`, so `checkRequirements` and the plots work on rig runs unchanged. `Window=[from to]` keeps part of a run |
-| `prepareRigBuild.m` | Gets MATLAB ready for a Monitor & Tune build and clears the compiled controller models, so changes in `params/` reach the board |
+| `rigBuild.m` | `rigBuild` builds the model and loads it onto the board in one go (after `prepareRigBuild`) |
+| `prepareRigBuild.m` | Gets MATLAB ready for a build and clears the compiled controller models, so changes in `params/` reach the board |
+| `rigSession.m` | Run by the model when it loads: build folder, current folder, COM port choice |
+| `rigConsole.m` | **The window to run the rig**: STOP, MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target, live plots, link health, RECORD |
+| `RigLink.m` | The PC end of the link: opens the port (.NET), sends the commands every 0.1 s (the heartbeat), decodes the telemetry, records runs |
+| `rigLinkFormat.m`, `rigCrc16.m`, `rigCrc16Rows.m` | The frame format and its CRC-16 (bit-by-bit on the board, table-driven and vectorised on the PC) |
+| `rigTelemetryPack.m`, `rigCommandParse.m`, `rigLinkWatchdog.m` | The board's side, in its Link blocks: pack a telemetry frame; decode command frames; the heartbeat rule |
+| `rigTelemetryParse.m`, `rigCommandPack.m` | The PC's side |
+| `rigLinkProbe.ps1` | Checks the link without MATLAB (PowerShell): frames per second, lost and bad frames, step timing |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
-| `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer). Proven in the rig tests R1 to R4 |
+| `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer), `rig_link.c` (the serial link on UART0, sent in the background). Proven in the rig tests R1 to R4 and the link test of FP-80 |
 
-Tests: `tests/tHardwareIO.m` (the conversions).
+Tests: `tests/tHardwareIO.m` (the conversions), `tests/tRigLink.m` (frames, parsers, the heartbeat rule, the PC session against a simulated board).
 
-## Running it
+## Running it (FP-80: no Monitor & Tune)
 
-1. Start with the **pendulum hanging still** (its zero is taken at the first sample) and the **arm in the middle of its travel** (its zero is where it stands).
-2. In MATLAB: `prepareRigBuild` (or **PREPARE BUILD** on the control panel) — **after any change in `params/`**. The model itself takes care of the rest (`rigSession`, FP-68): when it opens it makes the project root the current folder, sends the build to `rigHardware().buildFolder` and fixes the COM port choice; at every Monitor & Tune build it checks these again and stops with a plain message if `params/` changed since the last PREPARE BUILD. This ends the "File '3' with symbols ... not found" error: it came from a session where this setup was missing (MATLAB restarted, or another current folder). It sets up the build (the build folder must not contain spaces) and clears the compiled controller models, so the build makes them again from the current parameters: they compile their parameters as tunable values, and a changed value alone does not make Simulink rebuild them (a new capture region once never reached the board, FP-62).
-3. Open `FurutaHardware.slx`, **Hardware tab → Monitor & Tune**. After `prepareRigBuild` the build takes 2 to 3 minutes.
-4. Keep **MotorEnable = 0** until the signs are checked; keep a hand on the 12 V switch (no emergency stop yet).
-5. After **Stop**: `saveHardwareRun("<test>", "<what you did>")`. It prints the failed reads, overruns and longest step. Later: `out = loadHardwareRun("<file name>")`, then for example `checkRequirements(out)`.
+1. **12 V off.** The pendulum hangs still (its zero is taken at the first sample), the arm in the middle of its travel (its zero is where it stands).
+2. **Build and load** (only after a change in `params/` or the model): `rigBuild`. Close the rig console first: the download needs the port. 3 to 10 minutes.
+3. **`rigConsole`**, then **CONNECT**. Every switch starts OFF. Check: Mode Idle, frames counting, lost 0, bad 0.
+4. **12 V on.** Choose the law and MAX VOLTAGE, then MOTOR on, ENABLE on (and SWING-UP for a swing-up). **STOP** switches all three off at once. Keep a hand on the 12 V switch: it is still the emergency stop.
+5. **RECORD** to start a run; press it again to save it into `data/`. Later: `out = loadHardwareRun("<file name>")`, `checkRequirements(out)`, `swingUpAttempts(out)`.
+
+**The heartbeat:** the console sends a command every 0.1 s. If the board hears nothing for 0.5 s (cable out, MATLAB frozen or closed) it switches MOTOR, ENABLE and SWING-UP off by itself and keeps them off until it receives them off; the console then switches its own controls off and says so. Never kill MATLAB while the link is open: Windows can leave the port stuck until the cable is unplugged.
+
+**The link (2026-11-27):** 117971 frames in 590 s, none lost or bad, every step within 5.02 ms (External mode alternated 3.6 / 6.4 ms). MATLAB with the console open: about a quarter of one core.
 
 ## First balance (FP-74): the procedure
+
+*History: this was done with Monitor & Tune, before FP-80. Run the rig with the console now ("Running it" above); the steps carry over: the switches are in the console.*
 
 Motor on. One person at the rig, MATLAB in reach; until the emergency stop exists (FP-58/FP-60), the 12 V switch is the stop: keep a hand near it.
 
