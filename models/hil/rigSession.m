@@ -21,6 +21,10 @@ function rigSession(action)
 %         - a wrong code folder or COM port setting is corrected, and the
 %           build stops with a message to start Monitor & Tune again: the
 %           build had already chosen where to go
+%         - the last build reused the model's old generated code and only
+%           relinked it: External mode cannot connect to such a build
+%           ("File '3' ..." again, 2026-11-27), so the build stops and asks
+%           for PREPARE BUILD, which deletes that code
 %         - params/ changed since the last prepareRigBuild (the PREPARE
 %           BUILD button): the build stops, because the compiled
 %           controller models would keep the old values (a new capture
@@ -83,6 +87,18 @@ if ~isempty(problems)
     setup(model);
     error("rigSession:corrected", "Monitor & Tune stopped before the build: %s. Fixed now: click Monitor & Tune again.", ...
         strjoin(problems, "; and "));
+end
+% A build that found the hardware model's code up to date only relinked it:
+% its program is newer than its generated code. External mode cannot connect
+% to such a build ("File '3' with symbols ... not found", 2026-11-27).
+% prepareRigBuild deletes that code, so the next build generates it again.
+code = dir(fullfile(H.buildFolder, "FurutaHardware_ert_rtw", "FurutaHardware.c"));
+program = dir(fullfile(H.buildFolder, "FurutaHardware.elf"));
+if ~isempty(code) && ~isempty(program) && program.datenum - code.datenum > 60/86400
+    error("rigSession:reusedCode", ...
+        "The last build reused old generated code (program %s, code %s), and External mode cannot connect to such a build. " + ...
+        "Click PREPARE BUILD on the control panel (or run prepareRigBuild), then Monitor & Tune again.", ...
+        program.date, code.date);
 end
 [same, changed] = paramsStamp("compare");
 if ~same
