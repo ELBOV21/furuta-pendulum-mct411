@@ -35,6 +35,15 @@ R.captureDtheta1Toward = 5;            % rad/s, a pendulum moving toward upright
 R.captureDtheta0 = 3;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
                                        % arm at 5.3 rad/s swung it to 136 deg before the balance law
                                        % stopped it (backlash plant, FP-64)
+R.captureTheta0 = deg2rad(30);         % rad, ... and the arm near the middle: a catch with the arm at 49 deg,
+                                       % moving out, asked 18-27 V and ran to the 120 deg trip (rig, FP-66)
+
+%% Recover: bring the arm back before it reaches the safety trip (FP-66)
+R.recoverTheta0 = deg2rad(100);        % rad, recover when the arm would stop past this if braked now
+R.recoverBrake = 60;                   % rad/s^2, braking the motor surely gives (it reaches 65 at 10 V)
+R.recoverDoneTheta0 = deg2rad(10);     % rad, back in the middle: within this ...
+R.recoverDoneDtheta0 = 0.5;            % rad/s, ... and nearly still; then the swing-up tries again
+
 R.fallTheta1 = deg2rad(30);            % rad, once balancing, the supervisor gives up only past this
                                        % |theta1|, whatever the speed: without this hysteresis the
                                        % rig's shake (|dtheta1| to 5 rad/s near upright) switched the

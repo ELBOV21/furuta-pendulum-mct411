@@ -45,9 +45,12 @@ H.io.tripPinnedTime = 0.5;         % s, voltage at the clamp without a break; ta
 H.io.tripSpeedTime = 0.15;         % s, the arm speed must stay above tripArmSpeed this long: the
                                    % gear play rattles the motor-side estimate to 6.1 rad/s for a few
                                    % ms (run M); a real 6 rad/s runaway moves the arm 50 deg meanwhile
-H.io.rearmArmLimit = deg2rad(110); % rad, re-arm only with the arm back inside this
+H.io.rearmArmLimit = deg2rad(110); % rad, re-arm with the arm back inside this (or asked back to the middle)
 H.io.rearmSpeed = 0.5;             % rad/s, ... nearly still
-H.io.rearmTime = 1;                % s, ... and the controller asking for 0 V, without a break
+H.io.rearmTime = 1;                % s, ... and the controller asking gently, without a break
+H.io.rearmVoltage = 7;             % V, "gently": the swing-up kick asks 5.1 V, the Recover mode 5.2-6.8 V
+                                   % from 100-150 deg (FP-66). Past tripArmLimit a request this small
+                                   % back to the middle does not trip, so Recover can bring the arm back
 
 % Health displays
 H.io.overrunGapUs = 5500;         % us, a step that starts later than this after the previous

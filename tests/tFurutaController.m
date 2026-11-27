@@ -77,6 +77,34 @@ classdef tFurutaController < matlab.unittest.TestCase
             testCase.verifyEqual(max(abs(r.u)), 0);
         end
 
+        function catchNeedsTheArmNearTheMiddle(testCase)
+            % near upright and still, but the arm past R.captureTheta0: no hand-over (FP-66)
+            far = [testCase.R.captureTheta0 + deg2rad(10); deg2rad(5); 0; 0];
+            r = testCase.runHarness(far, testCase.commands(), 0.1);
+            testCase.verifyEqual(r.mode(1), ControlMode.Idle);
+            near = [testCase.R.captureTheta0 - deg2rad(10); deg2rad(5); 0; 0];
+            r = testCase.runHarness(near, testCase.commands(), 0.1);
+            testCase.verifyEqual(r.mode(1), ControlMode.Stabilize);
+        end
+
+        function runawayArmIsRecoveredBeforeTheTrip(testCase)
+            % The rig's failed catch of 2026-11-22 (arm 49 deg moving out, pendulum 10 deg), let
+            % through on purpose: Recover must brake the arm short of the hardware trip, bring it
+            % back to the middle and restart the swing-up (FP-66). Backlash plant, rig voltage.
+            Pc = furutaParams(); Pc.uLimit = 11;
+            Pp = furutaParams(); Pp.backlash = deg2rad(4);
+            out = runScenario("swingUp", x0=[deg2rad(49); deg2rad(10); 2.1; 1.7], Law=ControlLaw.PolePlacement, ...
+                StopTime=4, ControllerP=Pc, PlantP=Pp, Backlash=true, Requirements=struct(captureTheta0=pi));
+            mode = out.mode;
+            first = find(mode == ControlMode.Recover, 1);
+            testCase.assertNotEmpty(first, "Recover never started");
+            testCase.verifyLessThan(max(abs(out.x(:, 1))), rigHardware().io.tripArmLimit);
+            back = first - 1 + find(mode(first:end) ~= ControlMode.Recover, 1);
+            testCase.assertNotEmpty(back, "still in Recover at the end");
+            testCase.verifyEqual(mode(back), ControlMode.SwingUp);
+            testCase.verifyLessThanOrEqual(abs(out.xHat(back, 1)), testCase.R.recoverDoneTheta0);
+        end
+
         function runsAtSampleTimeAndEstimatesAngles(testCase)
             r = testCase.runHarness([0; deg2rad(5); 0; 0], testCase.commands(), 0.3);
             testCase.verifyEqual(median(diff(r.t)), testCase.P.Ts, AbsTol=1e-12);

@@ -14,4 +14,10 @@ G.wStick = 0.2;    % rad/s, below about this arm speed the breakaway friction ap
 G.aSign = 5;       % rad/s^2, smoothing of the commanded direction while the arm is still
 G.uDrop = 0.25;    % V, brush drop Vb (0.13) plus the driver loss (0.12)
 G.uMax = 11;       % V, voltage limit of the swing-up (the rig clamp)
+
+% Recover mode (models/controllers/recoverLaw.m, FP-66): brake the arm and bring it back to the middle
+G.wRecover = 6;    % rad/s, return spring: back in the middle in about 1.1 s
+G.zRecover = 1.5;  % overdamped, for a strong brake: the rig's bad catch (arm 49 deg, moving out) stops at
+                   % 89 deg on the backlash plant, 31 deg short of the trip; w 4, z 1 let it reach 109
+G.uRecover = 11;   % V, full voltage to brake a runaway arm; the return itself asks for much less
 end

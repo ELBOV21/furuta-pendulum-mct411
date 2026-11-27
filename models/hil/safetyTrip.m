@@ -14,11 +14,19 @@ function [uMotor, state] = safetyTrip(u, theta0, dtheta0, failedReads, maxVoltag
 %   state.code holds the reason (0 while not tripped).
 %
 %   Re-arm. Trips 1, 2 and 4 clear on their own once it is safe again for
-%   io.rearmTime (s) without a break: the arm inside io.rearmArmLimit, slower
-%   than io.rearmSpeed, and the controller asking for exactly 0 V (it does
-%   once the pendulum has fallen and the controller is idle). Then lifting
-%   the pendulum again starts the next try. Trip 3 stays until motorEnable
-%   goes to 0: with a failing sensor the readings cannot be trusted.
+%   io.rearmTime (s) without a break: the arm slower than io.rearmSpeed and
+%   the controller asking for no more than io.rearmVoltage, with the arm
+%   inside io.rearmArmLimit or the request pointing back to the middle.
+%   (Asking for exactly 0 V was required before FP-66: the swing-up keeps
+%   asking for its kick, so a trip during the swing-up never cleared.) Then
+%   the next try starts by itself. Trip 3 stays until motorEnable goes to 0:
+%   with a failing sensor the readings cannot be trusted.
+%
+%   Past io.tripArmLimit, a gentle request back to the middle (at most
+%   io.rearmVoltage) does not trip while the arm is not moving outward: the
+%   supervisor's Recover mode brings the arm back from there (FP-66). A
+%   motor wired the wrong way round still trips: its "back to the middle"
+%   moves the arm outward.
 %   motorEnable = 0 always gives uMotor = 0 and clears any trip.
 %   Start with state = safetyTrip() (no arguments).
 %
@@ -52,8 +60,11 @@ else
     else
         state.fastSteps = 0;
     end
+    gentle = abs(u) <= io.rearmVoltage;
+    towardMiddle = u*theta0 < 0;
+    notOutward = theta0*dtheta0 <= 0 || abs(dtheta0) < io.rearmSpeed;
     if state.code == 0
-        if abs(theta0) > io.tripArmLimit
+        if abs(theta0) > io.tripArmLimit && ~(gentle && towardMiddle && notOutward)
             state.code = 1;
         elseif state.fastSteps*Ts > io.tripSpeedTime
             state.code = 2;
@@ -64,7 +75,7 @@ else
         end
         state.quietSteps = 0;
     elseif state.code ~= 3
-        safe = abs(theta0) < io.rearmArmLimit && abs(dtheta0) < io.rearmSpeed && u == 0;
+        safe = abs(dtheta0) < io.rearmSpeed && gentle && (abs(theta0) < io.rearmArmLimit || towardMiddle);
         if safe
             state.quietSteps = state.quietSteps + 1;
         else
