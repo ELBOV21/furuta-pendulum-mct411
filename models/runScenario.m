@@ -40,6 +40,9 @@ function out = runScenario(scenario, opts)
 %                   run, for example struct(captureTheta0=pi) (FP-66)
 %     Theta1Offset  rad, zero error added to the pendulum reading (default 0):
 %                   the rig reads about -1 deg when truly upright (FP-62)
+%     Push          table of outside pushes on the plant, one row each:
+%                   [start (s), duration (s), arm torque (N*m), pendulum
+%                   torque (N*m)] (pushTorque; analytic plant only, FP-67)
 %     PlantP        parameter struct for the plant only (default: the plant's
 %                   own furutaParams()). The controller keeps its own, so the
 %                   plant can differ from the model the law was designed on,
@@ -71,6 +74,7 @@ arguments
     opts.Theta1Offset (1,1) double = 0
     opts.SwingUpGains struct = struct([])
     opts.Requirements struct = struct([])
+    opts.Push (:,4) double = zeros(1, 4)
 end
 
 harness = "FurutaSimHarness";
@@ -91,6 +95,9 @@ in = setVariable(in, "x0", opts.x0, Workspace=plantModel);
 if plantModel == "FurutaPlantAnalytic"
     in = setVariable(in, "stickSlip", double(opts.StickSlip), Workspace=plantModel);
     in = setVariable(in, "backlash", double(opts.Backlash), Workspace=plantModel);
+    in = setVariable(in, "push", opts.Push, Workspace=plantModel);
+elseif any(opts.Push(:, 2) > 0)
+    error("runScenario:pushNeedsAnalytic", "Push needs the analytic plant.");
 end
 if ~isempty(opts.PlantP)
     in = setVariable(in, "P", opts.PlantP, Workspace=plantModel);
@@ -142,7 +149,7 @@ out.x = rows(x.Data, 4);
 out.settings = struct(scenario=scenario, law=opts.Law, plant=opts.Plant, x0=opts.x0, ...
     stopTime=opts.StopTime, quantisation=opts.Quantisation, driver=opts.Driver, ...
     stickSlip=opts.StickSlip && opts.Plant == "analytic", backlash=opts.Backlash && opts.Plant == "analytic", ...
-    gains=opts.Gains);
+    gains=opts.Gains, push=opts.Push);
 end
 
 function T = defaultStopTime(scenario)
