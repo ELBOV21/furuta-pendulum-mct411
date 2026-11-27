@@ -72,27 +72,6 @@ for name = controllers
         end
     end
 end
-% The hardware model's own code too: a build that finds it up to date only
-% relinks it, and External mode then fails to connect with "File '3' with
-% symbols ... not found" (2026-11-27: the 18:19 build generated its code and
-% connected; the 18:30 build after a prepareRigBuild reused it and did not).
-% Without it, the next Monitor & Tune always generates the code again.
-% The files are what matter: a board-discovery helper left by an earlier
-% build can hold the empty folder open, and then Windows will not remove it.
-top = fullfile(H.buildFolder, "FurutaHardware_ert_rtw");
-if isfolder(top)
-    [~, ~] = rmdir(top, "s");
-    left = dir(fullfile(top, "**", "*"));
-    left = left(~[left.isdir]);
-    if ~isempty(left)
-        error("prepareRigBuild:locked", "%d generated files of FurutaHardware could not be deleted (first: %s). " + ...
-            "Close what has them open (an Explorer window or a terminal in %s), then run prepareRigBuild again.", ...
-            numel(left), fullfile(left(1).folder, left(1).name), top);
-    end
-end
-if isfile(fullfile(H.buildFolder, "FurutaHardware.slxc"))
-    delete(fullfile(H.buildFolder, "FurutaHardware.slxc"));
-end
 % A run leaves MotorEnable and Enable at the values set during it, and a
 % saved 1 makes the motor live as soon as the program starts: start at 0.
 if bdIsLoaded("FurutaHardware")

@@ -56,6 +56,7 @@ for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
     end
     target.HostBoardConnection.(connection + "_COMPort_select") = char(H.port);
 end
+target.ConnectionInfo.XCPonSerial.COMPort = 'rigExtModeArgs()';   % name the symbols file (FP-68)
 set_param(cs, "CoderTargetData", target);
 % The controller models compile their parameters (P, R, G) as tunable values,
 % so a changed value alone does not make a build rebuild them: run
