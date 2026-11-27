@@ -3,7 +3,8 @@ function G = swingUpGains()
 %   Starting values from physics; analysis/swingUpDesign.m tunes them.
 G.e0 = 0.05;       % energy target in units of 2*delta: a little above "just reaches upright", for the friction losses
 G.kE = 20;         % 1/e0: the push fades over the last e0 below the target
-G.aPump = 90;      % rad/s^2, arm acceleration while pumping: strong enough to beat the gear play (40 stalls at 4.5 deg of play)
+G.aPump = 120;     % rad/s^2, arm acceleration while pumping: strong enough to beat the gear play (40 stalls at 4.5 deg
+                   % of play; with 90 the energy stuck below -0.25 at 4 deg of play, FP-68)
 G.wSign = 1;       % rad/s, smoothing of the pumping direction sign
 G.aKick = 60;      % rad/s^2, arm acceleration from rest, to start the swing
 G.eKick = 0.002;   % kick while e < -1 + eKick (pendulum within about 5 deg of hanging, still)
