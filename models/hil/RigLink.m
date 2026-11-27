@@ -43,8 +43,11 @@ classdef RigLink < handle
     end
 
     properties (Constant)
-        Columns = ["seq", "step", "theta0", "theta1", "xHat1", "xHat2", "xHat3", "xHat4", ...
+        TelemetryColumns = ["seq", "step", "theta0", "theta1", "xHat1", "xHat2", "xHat3", "xHat4", ...
             "uRequest", "u", "uMotor", "mode", "trip", "flags", "law", "gapUs", "failedReads", "overruns", "cmdSeq"]
+        % the telemetry, plus the arm target and MAX VOLTAGE the board was applying (those of
+        % command cmdSeq, looked up on the PC: the board does not send them), for the protocol (FP-87)
+        Columns = [RigLink.TelemetryColumns, "theta0RefDeg", "maxVoltage"]
         KeepSeconds = 60                   % frames kept when not recording (12000, inside the 20000 rows)
     end
 
@@ -52,6 +55,7 @@ classdef RigLink < handle
         Transport
         Rest uint8 = uint8.empty(1, 0)
         Seq (1,1) double = 0
+        CommandOfSeq (256,2) double = zeros(256, 2)   % [arm target (deg), MAX VOLTAGE (V)] sent with each command number
         RecordStart (1,1) double = NaN     % row of Frames where recording started
         RxTimer
         TxTimer
@@ -103,6 +107,7 @@ classdef RigLink < handle
         function sendCommand(link)
             % The current controls, as one command frame.
             link.Seq = mod(link.Seq + 1, 256);
+            link.CommandOfSeq(link.Seq + 1, :) = [link.Theta0RefDeg, link.MaxVoltage];
             frame = rigCommandPack(link.Seq, link.Motor, link.Enable, link.SwingUp, link.Law, ...
                 link.MaxVoltage, link.Theta0RefDeg);
             link.Transport.write(frame);
@@ -131,6 +136,7 @@ classdef RigLink < handle
                 gaps = mod(diff(rows(:, 1)), 65536) - 1;
             end
             link.LostFrames = link.LostFrames + sum(max(gaps, 0));
+            rows = [rows, link.CommandOfSeq(rows(:, RigLink.TelemetryColumns == "cmdSeq") + 1, :)];
             link.append(rows);
             link.FramesReceived = link.FramesReceived + n;
             link.LastFrameTime = datetime("now");
@@ -222,6 +228,8 @@ classdef RigLink < handle
             run.gapUs = col("gapUs");
             run.uMotor = col("uMotor");
             run.trip = col("trip");
+            run.theta0Ref = deg2rad(col("theta0RefDeg"));   % the arm target applied at each step
+            run.maxVoltage = col("maxVoltage");             % the MAX VOLTAGE applied at each step
             failed = col("failedReads");
             late = col("overruns");
             run.failedReads = failed(end);

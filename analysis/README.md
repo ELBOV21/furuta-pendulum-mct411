@@ -42,3 +42,11 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | File | What it does |
 |---|---|
 | `swingUpAttempts.m` | Counts the swing-up attempts of a rig or simulation run and judges them against FP-68: at least 8 in 10 caught within 10 s without the arm limit |
+
+## Benchmarking (FP-87)
+
+| File | What it does |
+|---|---|
+| `+metrics/` | One function per metric: `maxDeviation`, `peakTime`, `overshoot`, `settlingTime`, `steadyStateError`, `iae`, `ise`, `itae`, `peakControl`, `rmsControl`, `saturation` (called as `metrics.iae(t, e)`). Tested on signals with known answers (`tests/tMetrics.m`) |
+| `benchmarkMetrics.m` | All the metrics of one run for the tests of [docs/test-protocol.md](../docs/test-protocol.md) (`release`, `step`, `hold`), the same for simulation and rig runs |
+

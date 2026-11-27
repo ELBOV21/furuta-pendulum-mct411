@@ -36,7 +36,7 @@ classdef tRigLink < matlab.unittest.TestCase
             stream = repmat(f, 1, 400);
             started = tic;
             frames = rigTelemetryParse(stream);
-            testCase.verifySize(frames, [400 numel(RigLink.Columns)]);
+            testCase.verifySize(frames, [400 numel(RigLink.TelemetryColumns)]);
             testCase.verifyLessThan(toc(started), 0.2);
         end
 
@@ -49,7 +49,7 @@ classdef tRigLink < matlab.unittest.TestCase
         function telemetryRoundTrip(testCase)
             f = rigTelemetryPack(65535, 123456, [0.25 -3.1], [0.25 -3.1 1.5 -7], [9.5 -10 4], [4 2 127 2], [6400 7 9000], 200);
             T = rigTelemetryParse(f);
-            testCase.verifySize(T, [1 numel(RigLink.Columns)]);
+            testCase.verifySize(T, [1 numel(RigLink.TelemetryColumns)]);
             col = @(names) T(arrayfun(@(n) find(RigLink.Columns == n), names));
             testCase.verifyEqual(col(["seq" "step" "mode" "trip" "flags" "law" "gapUs" "failedReads" "overruns" "cmdSeq"]), ...
                 [65535 123456 4 2 127 2 6400 7 9000 200]);
@@ -185,6 +185,26 @@ classdef tRigLink < matlab.unittest.TestCase
             out = loadHardwareRun(file);
             testCase.verifyEqual(numel(out.t), 400);
             testCase.verifyEqual(out.settings.plant, "hardware");
+        end
+    end
+
+    methods (Test)
+        function recordedRunHasTheAppliedArmTarget(testCase)
+            % the step test of docs/test-protocol.md needs the target each frame was run with
+            board = SimulatedRigBoard();
+            link = RigLink(board.transport(), Timers=false);
+            testCase.addTeardown(@() delete(link));
+            link.startRecording();
+            board.step(50);
+            link.Theta0RefDeg = 20;
+            link.sendCommand();
+            board.step(50);
+            link.poll();
+            run = link.stopRecording();
+            testCase.verifyEqual(run.theta0Ref(1), 0);
+            testCase.verifyEqual(run.theta0Ref(end), deg2rad(20), AbsTol=1e-12);
+            first = find(run.theta0Ref > 0, 1);
+            testCase.verifyEqual(first, 51, "the target applies from the first frame of the step after the command");
         end
     end
 
