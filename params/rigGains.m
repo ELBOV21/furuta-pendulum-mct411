@@ -27,14 +27,20 @@ S.lqr.uc = 0;                                       % V, friction compensation o
 S.polePlacement.K = [-1.68065 -37.8991 -2.24809 -3.12242];
 S.polePlacement.uc = 0;
 
-%% PID: the gentle LQR's pendulum loop, a stiffer arm loop against the ~1 deg pendulum zero
-% error (run K tripped on arm drift with Kp0 0.18, Ki0 0.1). Design (trial 5): Kp1 47.84,
-% Kd1 4.592, Kp0 1.223, Ki0 0.112, Kd0 1.91, uc 1.8. Best rig balance so far 17.7 s (FP-76 open).
-S.pid.Kp1 = 35.6827;   % V/rad
-S.pid.Kd1 = 2.93987;   % V s/rad
-S.pid.Kp0 = 1.0;       % V/rad
-S.pid.Ki0 = 0.3;       % V/(rad s)
-S.pid.Kd0 = 2.0;       % V s/rad
+%% PID: the rig pole placement's gains as a PID (the same state feedback: Kp0 = -K(1),
+% Kp1 = -K(2), Kd0 = -K(3), Kd1 = -K(4)), with a faster arm integral (FP-76). The rig's PID
+% before (Kp1 35.68, Kd1 2.94, Kp0 1, Ki0 0.3, Kd0 2; run N, 2026-11-21) balanced 17.7 s
+% until stopped, but its arm wandered from -81 to +40 deg. On the backlash plant with 4 deg
+% of play, which reproduces the rig's 2.9 deg rms pendulum and 6.7 V rms, over 60 s with a
+% -1.2 deg pendulum offset: arm peak 29 deg instead of 41, back within 5 deg in 3.0 s
+% instead of 7.5, pendulum 2.91 deg rms instead of 2.82; both held. Ki0 0.3 -> 1 brought the
+% arm back in 2.7 s instead of 9.3 (2 deg play); 2 added little.
+% Design (trial 5): Kp1 47.84, Kd1 4.592, Kp0 1.223, Ki0 0.112, Kd0 1.91, uc 1.8.
+S.pid.Kp1 = 37.8991;   % V/rad
+S.pid.Kd1 = 3.12242;   % V s/rad
+S.pid.Kp0 = 1.68065;   % V/rad
+S.pid.Ki0 = 1.0;       % V/(rad s)
+S.pid.Kd0 = 2.24809;   % V s/rad
 S.pid.uc = 0;
 
 %% Capture region: 12 deg and 2 rad/s catch the swing-up on the backlash plant; the design
