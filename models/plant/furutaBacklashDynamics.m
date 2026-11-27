@@ -1,4 +1,4 @@
-function dx = furutaBacklashDynamics(x, u, P, frictionModel)
+function dx = furutaBacklashDynamics(x, u, P, frictionModel, tauPush)
 %furutaBacklashDynamics State derivative with the gearbox backlash between motor and arm (FP-62).
 %   dx = furutaBacklashDynamics(x, u, P) returns dx/dt for the state
 %   x = [theta0; theta1; dtheta0; dtheta1; thetaM; omegaM]: the arm and
@@ -17,12 +17,17 @@ function dx = furutaBacklashDynamics(x, u, P, frictionModel)
 %   dx = furutaBacklashDynamics(x, u, P, "viscous") uses viscous friction
 %   only. With P.backlash = 0 and a stiff contact this approaches
 %   furutaDynamics, with J0 = Jarm + Jmotor.
+%
+%   dx = furutaBacklashDynamics(x, u, P, frictionModel, tauPush) adds an
+%   outside torque tauPush = [on the arm; on the pendulum] (N*m) on the arm
+%   side, as in furutaDynamics (FP-67). Default none.
 
 arguments
     x (6,1) double
     u (1,1) double
     P (1,1) struct
     frictionModel (1,:) char = 'stickslip'
+    tauPush (2,1) double = [0; 0]
 end
 
 q = x(1:2);
@@ -44,7 +49,7 @@ end
 % Arm and pendulum, driven by the contact torque; the pendulum bearing's friction
 [M, h] = furutaEquationTerms(q, dq, [P.Jarm; P.m1; P.L0; P.l1; P.J1; P.g]);
 pendulumFriction = frictionTorques(dq, 0, P, frictionModel);
-Q = [tauContact; pendulumFriction(2)];
+Q = [tauContact; pendulumFriction(2)] + tauPush;
 ddq = M\(Q - h);
 
 % Motor side: motor torque, the reaction of the teeth, the drive friction
