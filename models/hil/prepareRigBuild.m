@@ -41,20 +41,14 @@ arguments
     opts.StopHelpers (1,1) logical = false
 end
 H = rigHardware();
-% External mode looks for the symbols file of the build from the current
-% folder; started elsewhere it fails with "File '3' with symbols ... not
-% found" although the build succeeded (2026-11-21).
-root = currentProject().RootFolder;
-if ~strcmp(pwd, root)
-    fprintf("Current folder changed to the project root (was %s).\n", pwd);
-    cd(root);
-end
+% Current folder, build folder, environment and COM port choice. rigSession
+% explains each; FurutaHardware also does this itself when it loads, and
+% checks it at every Monitor & Tune build (FP-68).
+rigSession("setup");
 stopped = 0;
 if opts.StopHelpers
     stopped = stopDiscoveryHelpers();
 end
-setenv("NoDefaultCurrentDirectoryInExePath", "");
-Simulink.fileGenControl("set", CacheFolder=H.buildFolder, CodeGenFolder=H.buildFolder, createDir=true);
 controllers = ["FurutaController", "LqrController", "PidController", "PolePlacementController", "SwingUpController"];
 removed = 0;
 for name = controllers
@@ -83,38 +77,15 @@ end
 if bdIsLoaded("FurutaHardware")
     ws = get_param("FurutaHardware", "ModelWorkspace");
     ws.reload;                                   % H = rigHardware(): trip limits, pins
-    setPortChoice(H.port);
     set_param("FurutaHardware/Actuator/MotorEnable", "Value", "0");
     set_param("FurutaHardware/Commands/Enable", "Value", "false");
     set_param("FurutaHardware/Commands/SwingUp", "Value", "false");   % the swing-up starts only when switched on
     save_system("FurutaHardware");
 end
+paramsStamp("write");    % each Monitor & Tune build checks params/ against this (rigSession)
 fprintf("Ready for Monitor & Tune: build folder %s, %d compiled controller models cleared, %d leftover discovery helpers stopped. MotorEnable 0, Enable 0, SwingUp 0.\n", ...
     H.buildFolder, removed, stopped);
 printBuildGains();
-end
-
-function setPortChoice(port)
-%setPortChoice The COM port as the dropdown choice "Manually Select", as buildFurutaHardware sets it.
-%   The setting can switch to "Manually Specify" with a bare number (a click on the Hardware
-%   tab, or the board missing from the port list); External mode then reads the number as the
-%   name of the symbols file and fails with "File '3' with symbols ... not found" (FP-71, and
-%   again on 2026-11-22). A build keeps the setting it was made with, so it is fixed before the build.
-cs = getActiveConfigSet("FurutaHardware");
-target = get_param(cs, "CoderTargetData");
-before = target.HostBoardConnection;
-for connection = ["AppDownload", "ExternalMode", "ConnectedIO"]
-    for source = connection + ["_port_source", "_port_source1"]
-        if isfield(target.HostBoardConnection, source)
-            target.HostBoardConnection.(source) = 'Manually Select';
-        end
-    end
-    target.HostBoardConnection.(connection + "_COMPort_select") = char(port);
-end
-if ~isequal(before, target.HostBoardConnection)
-    set_param(cs, "CoderTargetData", target);
-    fprintf("COM port setting restored to Manually Select, %s.\n", port);
-end
 end
 
 function printBuildGains()

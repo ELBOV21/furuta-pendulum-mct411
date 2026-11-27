@@ -36,3 +36,9 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 | `velocityFilterMargins.m` | Margins of the LQR loop with the velocity filter inside it, for each cutoff |
 | `velocityCutoffSweep.m` | The standard disturbance on the realistic harness for each cutoff: requirements, voltage chatter |
 | `swingVelocityError.m` | Error of the estimate on a hardware swing against a zero-phase derivative on the real sample times |
+
+## Swing-up (FP-68)
+
+| File | What it does |
+|---|---|
+| `swingUpAttempts.m` | Counts the swing-up attempts of a rig or simulation run and judges them against FP-68: at least 8 in 10 caught within 10 s without the arm limit |

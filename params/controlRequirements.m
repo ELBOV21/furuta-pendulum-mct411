@@ -32,13 +32,15 @@ R.captureDtheta1 = 3;                  % rad/s, and |dtheta1| below this (confir
 R.captureDtheta1Toward = 5;            % rad/s, a pendulum moving toward upright is caught up to this speed: the
                                        % swing-up arrives at about 5 rad/s and spun over the top up to 65 times
                                        % when only 2 rad/s was accepted (run Q); held from 12 deg at 5 rad/s
-R.captureDtheta0 = 4;                  % rad/s, the arm must be this slow too: a swing-up handed over with the
-                                       % arm at 5.3 rad/s swung it to 136 deg before the balance law
-                                       % stopped it (backlash plant, FP-64). 4, not 3: after a fall the
-                                       % swing-up could settle into a cycle with the pendulum near upright
-                                       % and the arm passing at 3.1-6 rad/s, never caught (FP-67)
-R.captureTheta0 = deg2rad(30);         % rad, ... and the arm near the middle: a catch with the arm at 49 deg,
-                                       % moving out, asked 18-27 V and ran to the 120 deg trip (rig, FP-66)
+R.captureDtheta0 = 6.5;                % rad/s, the arm must be this slow too, ...
+R.captureTheta0 = deg2rad(40);         % rad, ... and this near the middle. A swing-up handed over with the arm at
+                                       % 5.3 rad/s swung it to 136 deg (backlash plant, FP-64), and a rig catch
+                                       % at 49 deg moving out ran to the 120 deg trip (FP-66): then 3 rad/s and
+                                       % 30 deg. But the swing-up brings the pendulum 6-9 deg from upright and
+                                       % nearly still with the arm at 32-38 deg and 5-6 rad/s, every pass: with
+                                       % 30 deg / 4 rad/s half the swing-ups were never caught. 40 deg / 6.5 rad/s
+                                       % caught 19 of 20 on the backlash plant, all held, arm at most 100 deg;
+                                       % Recover brakes a catch that still runs out (FP-68)
 
 %% Recover: bring the arm back before it reaches the safety trip (FP-66)
 R.recoverTheta0 = deg2rad(100);        % rad, recover when the arm would stop past this if braked now
