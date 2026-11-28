@@ -29,8 +29,9 @@ function row = benchmarkMetrics(run, test, opts)
 %     Start         s, the start event instead of the rule above
 %     Window        s, its length instead of the test's
 %     Band          deg, the settling band instead of the test's
-%     VoltageLimit  V, the limit for the saturation fraction (default: the
-%                   recorded MAX VOLTAGE on the rig, P.uLimit in simulation)
+%     VoltageLimit  V, the limit for the saturation fraction (default: on the
+%                   rig the lower of the recorded MAX VOLTAGE and P.uLimit,
+%                   the controller's gate; P.uLimit in simulation)
 
 arguments
     run (1,1) struct
@@ -53,7 +54,9 @@ theta1 = rad2deg(wrapToPi(run.x(:, 2)));
 if rig
     u = run.hardware.uMotor(:);
     ref = rad2deg(run.hardware.theta0Ref(:));
-    limit = max(run.hardware.maxVoltage(:), [], "omitnan");
+    % the voltage stops at the lower of MAX VOLTAGE and the controller's own gate (P.uLimit, 10 V):
+    % with MAX VOLTAGE 11 V the motor saw at most 10 V, so 11 V gave "never saturated"
+    limit = min(max(run.hardware.maxVoltage(:), [], "omitnan"), furutaParams().uLimit);
 else
     u = interp1(run.t, run.u(:), t, "previous", "extrap");
     ref = zeros(size(t));
