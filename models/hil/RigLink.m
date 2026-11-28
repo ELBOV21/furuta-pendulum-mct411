@@ -40,6 +40,8 @@ classdef RigLink < handle
         CommandsSent (1,1) double = 0
         LastFrameTime datetime = NaT
         Recording (1,1) logical = false
+        GitCommit string = ""              % asked once when the link opens (see the constructor)
+        GitDirty (1,1) logical = false
     end
 
     properties (Constant)
@@ -77,6 +79,14 @@ classdef RigLink < handle
                 link.Transport = openPort(link.Port, F.baud);
             end
             link.Frames = zeros(20000, numel(RigLink.Columns));
+            % git once, now, while the motor is off: each call blocks MATLAB about 0.27 s, and
+            % saving a run with two of them (0.74 s) stopped the heartbeat long enough for the
+            % board to switch off while balancing (2026-11-28)
+            root = currentProject().RootFolder;
+            [~, commit] = system("git -C """ + root + """ rev-parse --short HEAD");
+            [~, changes] = system("git -C """ + root + """ status --porcelain --untracked-files=no");
+            link.GitCommit = strtrim(string(commit));
+            link.GitDirty = strtrim(changes) ~= "";
             link.sendCommand();                % "off" first: arms the board's watchdog
             if opts.Timers
                 link.RxTimer = timer(ExecutionMode="fixedSpacing", Period=0.05, BusyMode="drop", ...
@@ -154,6 +164,8 @@ classdef RigLink < handle
             rows = link.Frames(link.RecordStart:link.Used, :);
             link.RecordStart = NaN;
             run = RigLink.toRun(rows, link.Port);
+            run.gitCommit = link.GitCommit;
+            run.gitDirty = link.GitDirty;
             run.link = struct("framesReceived", size(rows, 1), "lostFrames", ...
                 sum(max(mod(diff(rows(:, 1)), 65536) - 1, 0)), "badFrames", link.BadFrames);
         end
@@ -248,38 +260,53 @@ classdef RigLink < handle
 end
 
 function transport = openPort(port, baud)
-% The board's serial port through .NET System.IO.Ports.SerialPort, not MATLAB's serialport:
-% on 2026-11-27 the first serialport session left MATLAB stuck in the serial driver (not even
-% taskkill ended it), while .NET read 117971 frames in 10 min with none lost or bad
-% (rigLinkProbe.ps1). DTR and RTS stay low: on ESP32 boards they drive the reset and boot pins.
-NET.addAssembly("System");
-sp = System.IO.Ports.SerialPort(char(port), baud, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One);
-sp.DtrEnable = false;
-sp.RtsEnable = false;
-sp.ReadTimeout = 50;
-sp.WriteTimeout = 50;
-sp.ReadBufferSize = 1048576;
-sp.Open();
-sp.DiscardInBuffer();
-transport = struct("write", @(b) sp.Write(uint8(b), 0, numel(b)), "read", @() readAvailable(sp), ...
-    "close", @() closePort(sp));
+% The board's serial port lives in a helper process, rigBridge.ps1, which copies the bytes to
+% and from MATLAB over TCP on the loopback (FP-80). Inside MATLAB there is only tcpclient
+% (base MATLAB). The helper ends, freeing the port, as soon as this connection closes.
+% History: MATLAB's serialport left MATLAB stuck in the serial driver (2026-11-27); .NET
+% System.IO.Ports inside MATLAB, read from timers, crashed MATLAB twice (access violations,
+% 2026-11-28); the same .NET code in its own process ran 10 min with no frame lost or bad.
+bridgePort = 47001;
+script = fullfile(fileparts(mfilename("fullpath")), "rigBridge.ps1");
+logFile = fullfile(tempdir, "rigBridge.log");
+system(sprintf(['start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden ' ...
+    '-File "%s" -Port %s -Baud %d -BridgePort %d -Log "%s"'], script, port, baud, bridgePort, logFile));
+started = tic;
+t = [];
+while isempty(t)
+    try
+        t = tcpclient("127.0.0.1", bridgePort, Timeout=1, ConnectTimeout=1);
+    catch
+        if toc(started) > 8
+            error("RigLink:noBridge", "Could not reach rigBridge in 8 s. Is %s free (console closed, " + ...
+                "no build running)? The helper's log: %s", port, logFile);
+        end
+        pause(0.2);
+    end
+end
+started = tic;
+while t.NumBytesAvailable == 0
+    if toc(started) > 4
+        clear t
+        error("RigLink:noData", "rigBridge is running but the board sends nothing: is the board loaded " + ...
+            "(rigBuild) and powered? The helper's log: %s", logFile);
+    end
+    pause(0.1);
+end
+transport = struct("write", @(b) write(t, uint8(b)), "read", @() readAvailable(t), ...
+    "close", @() closeBridge(t));
 end
 
-function bytes = readAvailable(sp)
-n = sp.BytesToRead;
+function bytes = readAvailable(t)
+n = t.NumBytesAvailable;
 if n <= 0
     bytes = uint8.empty(1, 0);
     return
 end
-buffer = NET.createArray("System.Byte", n);
-got = sp.Read(buffer, 0, n);
-bytes = uint8(buffer);
-bytes = reshape(bytes(1:got), 1, []);
+bytes = reshape(read(t, n, "uint8"), 1, []);
 end
 
-function closePort(sp)
-if sp.IsOpen
-    sp.Close();
-end
-sp.Dispose();
+function closeBridge(t)
+% closing the connection makes the helper close the port and end
+delete(t);
 end

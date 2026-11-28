@@ -65,11 +65,13 @@ if isempty(run.gains)
 end
 run.params = furutaParams();
 run.note = note;
-root = currentProject().RootFolder;
-[~, commit] = system("git -C """ + root + """ rev-parse --short HEAD");
-[~, changes] = system("git -C """ + root + """ status --porcelain --untracked-files=no");
-run.gitCommit = strtrim(commit);
-run.gitDirty = strtrim(changes) ~= "";
+if ~isfield(run, "gitCommit")              % a console run brings its own (RigLink): no blocking git
+    root = currentProject().RootFolder;
+    [~, commit] = system("git -C """ + root + """ rev-parse --short HEAD");
+    [~, changes] = system("git -C """ + root + """ status --porcelain --untracked-files=no");
+    run.gitCommit = strtrim(commit);
+    run.gitDirty = strtrim(changes) ~= "";
+end
 run.recorded = datetime("now");
 
 stem = string(datetime("today"), "yyyy-MM-dd") + "_" + lower(run.law) + "_" + test + "_run";
