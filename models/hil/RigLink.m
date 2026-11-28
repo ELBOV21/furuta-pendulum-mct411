@@ -62,6 +62,11 @@ classdef RigLink < handle
         RxTimer
         TxTimer
         Used (1,1) double = 0              % rows of Frames in use
+        LastSend uint64 = uint64.empty     % tic of the last command sent
+        MaxGap (1,1) double = 0            % s, the longest time between two commands (the heartbeat)
+        LongGaps (1,1) double = 0          % gaps over 0.4 s: near the board's 0.5 s watchdog
+        Opened uint64 = uint64.empty       % tic of the connect
+        GapLog (:,2) double = zeros(0, 2)  % [s since connect, gap (s)] of each gap over 0.4 s
     end
 
     methods
@@ -88,6 +93,7 @@ classdef RigLink < handle
             link.GitCommit = strtrim(string(commit));
             link.GitDirty = strtrim(changes) ~= "";
             link.sendCommand();                % "off" first: arms the board's watchdog
+            link.Opened = tic;
             if opts.Timers
                 link.RxTimer = timer(ExecutionMode="fixedSpacing", Period=0.05, BusyMode="drop", ...
                     TimerFcn=@(~, ~) link.poll(), Name="RigLink rx");
@@ -122,6 +128,15 @@ classdef RigLink < handle
                 link.MaxVoltage, link.Theta0RefDeg);
             link.Transport.write(frame);
             link.CommandsSent = link.CommandsSent + 1;
+            if ~isempty(link.LastSend)                % how well MATLAB keeps the heartbeat (FP-83)
+                gap = toc(link.LastSend);
+                link.MaxGap = max(link.MaxGap, gap);
+                if gap > 0.4
+                    link.LongGaps = link.LongGaps + 1;
+                    link.GapLog(end + 1, :) = [toc(link.Opened), gap];
+                end
+            end
+            link.LastSend = tic;
         end
 
         function stopMotor(link)
@@ -185,7 +200,7 @@ classdef RigLink < handle
             % Link statistics and the board's state, for the console.
             s = struct("frames", link.FramesReceived, "bad", link.BadFrames, "lost", link.LostFrames, ...
                 "age", seconds(datetime("now") - link.LastFrameTime), "linkOk", false, "latched", true, ...
-                "acknowledged", false);
+                "acknowledged", false, "maxGap", link.MaxGap, "longGaps", link.LongGaps, "gapLog", link.GapLog);
             if ~isempty(link.Latest)
                 f = link.Latest.flags;
                 s.linkOk = bitand(f, 1) ~= 0;

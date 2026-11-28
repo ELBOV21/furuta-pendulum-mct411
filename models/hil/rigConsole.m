@@ -21,6 +21,17 @@ function fig = rigConsole(port, opts)
 %   clocks), and the last 10 s of the pendulum (with the capture band), the
 %   arm (with its target) and the motor voltage (with MAX VOLTAGE), against
 %   the time since CONNECT.
+%
+%   On the right the 3D twin (FurutaTwin, FP-82/83) follows the rig 10 times
+%   a second. Its ghost (cyan lines) is the plant model (TwinGhost) run from
+%   the board's state with the voltage the board applies; it resyncs to the
+%   rig every HORIZON seconds (or on RESYNC), and the line under it gives
+%   how far the model drifted from the rig over the last horizon. The line
+%   below it gives the longest heartbeat gap since CONNECT: the board stops
+%   the motor at 0.5 s, so over 0.4 s it turns orange. VIEW = Off stops the
+%   3D drawing (the plots stay) if it does. VIEW starts Off on the rig (the
+%   3D drawing can hold MATLAB long enough to miss the heartbeat) and on in a
+%   replay.
 %   rigConsole(Replay="2026-11-28_pid_swingUp_run1.mat") plays a saved run
 %   through the console instead of the board (FP-81): the switches are sent
 %   nowhere. ReplayStart=40 begins 40 s into the run.
@@ -31,8 +42,8 @@ arguments
     opts.ReplayStart (1,1) double = 0
 end
 
-fig = uifigure(Name="Rig console", Position=[100 100 1100 640]);
-layout = uigridlayout(fig, [1 2], ColumnWidth={300, '1x'});
+fig = uifigure(Name="Rig console", Position=[60 100 1460 660]);
+layout = uigridlayout(fig, [1 3], ColumnWidth={300, '1x', 380});
 
 %% left: connection and controls
 left = uigridlayout(layout, [16 2], RowHeight=repmat({28}, 1, 16), ColumnWidth={110, '1x'});
@@ -103,6 +114,36 @@ xlabel(axVolts, "time since CONNECT (s)");
 for withLegend = [axPendulum, axArm]
     legend(withLegend, Location="northwest", Box="off", AutoUpdate="off");
 end
+%% far right: the 3D twin and its model ghost (FP-83)
+side = uigridlayout(layout, [4 1], RowHeight={'1x', 40, 22, 28}, RowSpacing=4, Padding=[0 10 10 10]);
+twinAxes = uiaxes(side);
+twin = FurutaTwin(twinAxes);
+ghostTwin = FurutaTwin(twinAxes, Ghost=true);
+title(twinAxes, "Twin: solid = rig, cyan lines = model", FontWeight="normal", FontSize=12);
+twinAxes.Toolbar.Visible = "off";               % drag to turn the view
+ghost = TwinGhost();
+errorLabel = uilabel(side, Text="model error: -", FontName="Consolas", FontSize=12, WordWrap="on", FontColor=C.muted);
+lagLabel = uilabel(side, Text="", FontName="Consolas", FontSize=11, FontColor=C.muted);
+ghostRow = uigridlayout(side, [1 4], ColumnWidth={'1x', 80, 60, 70}, Padding=0, ColumnSpacing=6);
+% the 3D view costs MATLAB time, and MATLAB keeps the heartbeat: if the heartbeat line warns,
+% "Off" stops the twin and leaves the plots (FP-83)
+% Off on the rig to begin with: drawing the twin 10 times a second held MATLAB up to 1 s at
+% times in replay tests (2026-11-28), and a heartbeat gap over 0.5 s stops the motor
+startView = "Off";
+if opts.Replay ~= ""
+    startView = "Twin + model";
+end
+view_ = uidropdown(ghostRow, Items=["Twin + model", "Twin only", "Off"], Value=startView, ...
+    ValueChangedFcn=@(~, ~) setView());
+uilabel(ghostRow, Text="HORIZON (s)", HorizontalAlignment="right");
+horizon = uispinner(ghostRow, Limits=[0.05 2], Step=0.05, Value=ghost.Horizon, ...
+    ValueChangedFcn=@(~, ~) setHorizon());
+uibutton(ghostRow, Text="RESYNC", ButtonPushedFcn=@(~, ~) ghost.resync());
+twinTimer = timer(ExecutionMode="fixedSpacing", Period=0.1, BusyMode="drop", TimerFcn=@(~, ~) refreshTwin());
+twinLag = NaN;                                  % s from the newest frame's arrival to the twin showing it
+fig.UserData = struct(twin=twin, ghostTwin=ghostTwin, ghost=ghost, lag=@currentLag, ...
+    link=@currentLink);                         % for the tests: nested, so they see the live values
+
 startStep = NaN;                                % the board's step count when the link opened
 connectedAt = NaT;
 recordedSince = NaT;
@@ -116,6 +157,7 @@ linkLostAt = NaT;                             % when the board last switched off
 refresher = timer(ExecutionMode="fixedSpacing", Period=0.5, BusyMode="drop", TimerFcn=@(~, ~) refresh());
 fig.CloseRequestFcn = @(~, ~) closeConsole();
 setControls(false);
+setView();                                      % the twin as VIEW starts
 
     function label(parent, text, row, bold)
         if nargin < 4
@@ -156,9 +198,14 @@ setControls(false);
             startStep = NaN;
             connectedAt = datetime("now");
             setControls(true);
+            ghost.resync();
             start(refresher);
+            if view_.Value ~= "Off"
+                start(twinTimer);
+            end
         else
             stop(refresher);
+            stop(twinTimer);
             if recordButton.Value
                 recordButton.Value = false;
                 toggleRecording();
@@ -233,6 +280,15 @@ setControls(false);
         h = link.health();
         rows = link.recent(10);
         setText(clock, clockText(), C.muted);
+        setText(errorLabel, ghostText(), C.muted);
+        % the heartbeat since CONNECT, leaving out the connect itself (the board is off then)
+        late = h.gapLog(h.gapLog(:, 1) - h.gapLog(:, 2) > 3, 2);   % by when the gap began
+        beat = C.muted;
+        if ~isempty(late)
+            beat = C.warn;                       % MATLAB came close to missing the watchdog
+        end
+        setText(lagLabel, sprintf("twin lag %.2f s | heartbeat gaps > 0.4 s: %d (max %.2f s)", ...
+            twinLag, numel(late), max([late; 0])), beat);
         if h.age > 1 || isempty(rows)
             setBadge(linkBadge, "LINK LOST", C.bad);
             setText(status, "No data from the board for " + sprintf("%.0f s", min(h.age, 999)) + ...
@@ -307,6 +363,69 @@ setControls(false);
         end
     end
 
+    function refreshTwin()
+        % 10 times a second: the twin to the newest frame, the ghost through the new frames
+        if isempty(link) || ~isvalid(fig)
+            return
+        end
+        rows = link.recent(0.5);
+        if isempty(rows)
+            return
+        end
+        last = rows(end, :);
+        twin.update(last(3), last(4));
+        if view_.Value == "Twin + model"
+            ghost.advance(rows);
+            [g0, g1] = ghost.angles();
+            ghostTwin.update(g0, g1);
+        end
+        twinLag = seconds(datetime("now") - link.LastFrameTime);
+    end
+
+    function lag = currentLag()
+        lag = twinLag;
+    end
+
+    function l = currentLink()
+        l = link;
+    end
+
+    function setView()
+        ghostTwin.setVisible(view_.Value == "Twin + model");
+        ghost.resync();
+        if view_.Value == "Off"
+            stop(twinTimer);
+            twinAxes.Visible = "off";
+            twin.setVisible(false);
+        else
+            twinAxes.Visible = "on";
+            twin.setVisible(true);
+            if ~isempty(link) && twinTimer.Running == "off"
+                start(twinTimer);
+            end
+        end
+    end
+
+    function setHorizon()
+        ghost.Horizon = horizon.Value;
+        ghost.resync();
+    end
+
+    function text_ = ghostText()
+        % the model's drift over the last horizon, as the peak angle errors
+        if view_.Value ~= "Twin + model"
+            text_ = "model ghost off";
+            return
+        end
+        e = rad2deg(ghost.LastHorizonPeak);
+        if any(isnan(e))
+            text_ = "model error: waiting for the first horizon";
+        else
+            text_ = sprintf("model error over the last %.2f s: pendulum %.1f%s, arm %.1f%s", ...
+                ghost.Horizon, e(2), char(176), e(1), char(176));
+        end
+    end
+
     function text_ = clockText()
         text_ = "connected " + mmss(datetime("now") - connectedAt);
         if ~isnat(recordedSince)
@@ -364,8 +483,8 @@ setControls(false);
 
     function closeConsole()
         try
-            stop(refresher);
-            delete(refresher);
+            stop([refresher, twinTimer]);
+            delete([refresher, twinTimer]);
         catch
         end
         if ~isempty(link)
