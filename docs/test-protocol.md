@@ -25,6 +25,7 @@ Each run holds **one** test. Record each run with the console's RECORD and the *
 | **Physical disturbance** (`release`) | The pendulum is held still at **+5°** against the gauge, leaning toward the arm's positive direction; ENABLE on and let go **at once**: while it is held, the arm keeps accelerating to bring it up | rig: the first Stabilize step; simulation: t = 0 of the `disturbance` scenario | 5 s | θ1 from upright | 1° |
 | **Software-injected disturbance** (`step`) | Balancing, settled for at least 5 s: ARM TARGET from 0 to **+20°**; after 10 s back to 0 (a second step, in the same run) | rig: the first change of the recorded arm target; simulation: t = 0 of a run started with the arm at −20° from its target | 10 s | θ0 minus the new target | 5° |
 | **Hold** (`hold`) | Quiet balancing, nobody touches the rig | rig: 2 s after the catch; simulation: t = 0 | 30 s | θ1 from upright | 1° |
+| **Handover** (from the `swingUp` runs) | Nothing extra: every caught swing-up is an event. The hands-free stand-in for the release: it starts from wherever the swing-up delivers the pendulum (within the capture region, still moving), not from a fixed 5° | the step of each catch (SwingUp to Stabilize) | 2.5 s | θ1 from upright | 1° |
 | **Swing-up** (`swingUp`) | From hanging still: SWING-UP and ENABLE on; after each catch, knock the pendulum down by hand | — | the whole run | — | — |
 
 The software-injected step is the standard disturbance of the benchmark: it is the same every time, comes from the console, and is recorded. The physical release depends on the operator, but it is the disturbance of the requirements ([docs/requirements.md](requirements.md)).
@@ -58,7 +59,7 @@ For `swingUp`: `swingUpAttempts(run)`, the attempts caught within 10 s without t
 | `swingUp` | 1 run of at least 10 attempts | the 10 cases of FP-68 |
 | robustness (FP-90) | — | each law at the parameter spreads of the report, pushes, pendulum offsets of −1.2° and +0.4° |
 
-The table reports the **mean and the range** (smallest, largest) of each metric over the repeats.
+The table reports the **mean and the range** (smallest, largest) of each metric over the repeats. It is built by [analysis/benchmarkComparison.m](../analysis/benchmarkComparison.m) (FP-91) into `docs/report/tables/fp91-comparison.csv` and `.md`, with the overlay plots `docs/report/figures/fp91-*.png`. Its simulations: "sim design" (the report's gains, the plant without gear play) and "sim rig" (the rig's gains on the plant with 4° of play: the like-for-like model of the rig). A simulated step starts with the pendulum 2° off upright, as it never is still on the rig.
 
 ## Run record
 
