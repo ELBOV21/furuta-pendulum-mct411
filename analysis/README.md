@@ -49,4 +49,4 @@ Scripts for stability analysis, controller design and performance metrics. A scr
 |---|---|
 | `+metrics/` | One function per metric: `maxDeviation`, `peakTime`, `overshoot`, `settlingTime`, `steadyStateError`, `iae`, `ise`, `itae`, `peakControl`, `rmsControl`, `saturation` (called as `metrics.iae(t, e)`). Tested on signals with known answers (`tests/tMetrics.m`) |
 | `benchmarkMetrics.m` | All the metrics of one run for the tests of [docs/test-protocol.md](../docs/test-protocol.md) (`release`, `step`, `hold`), the same for simulation and rig runs |
-
+| `benchmarkComparison.m` | The comparison table (mean and range per law, test and source: rig, simulation with the rig gains and gear play, design) and the overlay plots, from `data/` and cached simulations (FP-91). Writes `docs/report/tables/fp91-comparison.*` and `docs/report/figures/fp91-*.png` |
