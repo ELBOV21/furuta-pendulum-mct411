@@ -183,7 +183,9 @@ setControls(false);
                 return
             end
             try
+                link.sendCommand();               % a heartbeat on each side of the save,
                 file = saveHardwareRun(testName.Value, note.Value, Run=run);
+                link.sendCommand();               % which blocks MATLAB's timers
                 [~, name] = fileparts(file);
                 status.Text = "Saved " + name + sprintf(" (%.0f s, %d frames lost)", run.t(end), run.link.lostFrames);
             catch err
