@@ -19,6 +19,7 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 | `rigLinkFormat.m`, `rigCrc16.m`, `rigCrc16Rows.m` | The frame format and its CRC-16 (bit-by-bit on the board, table-driven and vectorised on the PC) |
 | `rigTelemetryPack.m`, `rigCommandParse.m`, `rigLinkWatchdog.m` | The board's side, in its Link blocks: pack a telemetry frame; decode command frames; the heartbeat rule |
 | `rigTelemetryParse.m`, `rigCommandPack.m` | The PC's side |
+| `rigAuto.m`, `rigAutoRun.m` | The hands-free tests of `docs/test-protocol.md` (catch, hold, arm target step, swing-ups), each saved as a run; `rigAutoRun` runs a list of them from a timer and logs to `tempdir/rigAuto.log`. Someone stays at the rig, hand near the 12 V switch |
 | `rigLinkProbe.ps1` | Checks the link without MATLAB (PowerShell): frames per second, lost and bad frames, step timing |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
 | `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer), `rig_link.c` (the serial link on UART0, sent in the background). Proven in the rig tests R1 to R4 and the link test of FP-80 |
