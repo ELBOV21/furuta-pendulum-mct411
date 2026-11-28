@@ -3,14 +3,20 @@ param(
     [int]$Baud = 921600,
     [int]$BridgePort = 47001,     # MATLAB connects here (TCP, loopback only)
     [int]$IdleSeconds = 10,       # ends when MATLAB has sent nothing this long
+    [double]$HoldSeconds = 1.0,   # keeps the heartbeat this long after MATLAB's last command
     [string]$Log = ""
 )
 # rigBridge.ps1  The rig's serial port, outside MATLAB (FP-80).
 #
-# Started by RigLink. It copies bytes and nothing else, between the board's serial port and one
-# MATLAB connected over TCP on the loopback. It sends no commands of its own, so the board's
-# heartbeat rule still sees MATLAB: if MATLAB stalls or dies, the commands stop and the board
-# switches the motor off after 0.5 s. The port lives in this process because reading it through
+# Started by RigLink. It copies the bytes between the board's serial port and one MATLAB
+# connected over TCP on the loopback, and it keeps the heartbeat (FP-83): when MATLAB has sent no
+# command for 0.1 s, it sends MATLAB's last command again, unchanged, but only for HoldSeconds
+# after MATLAB's last command. So a short MATLAB stall (drawing the console held MATLAB 0.4 to
+# 1 s at times, 2026-11-28) no longer stops the motor, while a MATLAB that has frozen or died
+# stops it within HoldSeconds + the board's 0.5 s. A pulled cable or a dead bridge stops it in
+# 0.5 s as before: the board's watchdog is unchanged. It never makes a command up: it repeats
+# only a whole command frame MATLAB sent (a damaged one the board rejects, which stops the motor).
+# The port lives in this process because reading it through
 # .NET inside MATLAB crashed MATLAB twice on 2026-11-28 (access violations), while the same .NET
 # code in its own process ran 10 min clean.
 # It ends, closing the port properly, when MATLAB disconnects (or dies), after IdleSeconds without
@@ -27,7 +33,10 @@ $sp.ReadBufferSize = 1048576
 $sp.WriteTimeout = 100
 $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), $BridgePort
 $client = $null
-$toPc = 0; $toBoard = 0
+$toPc = 0; $toBoard = 0; $repeats = 0
+$F = 16                                   # command frame: A5 5A 02, 11 bytes payload, CRC (rigLinkFormat)
+$acc = New-Object System.Collections.Generic.List[byte]
+$lastCommand = $null
 try {
     $listener.Start()
     $sp.Open()
@@ -44,7 +53,8 @@ try {
     $stream.WriteTimeout = 2000
     $sp.DiscardInBuffer()
     Note "MATLAB connected"
-    $quiet = [Diagnostics.Stopwatch]::StartNew()
+    $quiet = [Diagnostics.Stopwatch]::StartNew()       # since MATLAB's last bytes
+    $sinceSent = [Diagnostics.Stopwatch]::StartNew()   # since the last command went to the board
     $incoming = New-Object byte[] 4096
     while ($true) {
         $n = $sp.BytesToRead
@@ -60,6 +70,25 @@ try {
             $sp.Write($incoming, 0, $got)
             $toBoard += $got
             $quiet.Restart()
+            $sinceSent.Restart()
+            # keep the newest whole command frame MATLAB sent
+            for ($i = 0; $i -lt $got; $i++) { $acc.Add($incoming[$i]) }
+            $start = 0
+            for ($i = 0; $i -le $acc.Count - $F; $i++) {
+                if ($acc[$i] -eq 0xA5 -and $acc[$i + 1] -eq 0x5A -and $acc[$i + 2] -eq 0x02) {
+                    $lastCommand = $acc.GetRange($i, $F).ToArray()
+                    $start = $i + $F
+                    $i = $start - 1
+                }
+            }
+            if ($acc.Count -gt 4 * $F -and $start -eq 0) { $start = $acc.Count - $F }   # no frame: keep a tail
+            if ($start -gt 0) { $acc.RemoveRange(0, $start) }
+        }
+        # the heartbeat while MATLAB is held up, for HoldSeconds at most
+        if ($lastCommand -and $sinceSent.Elapsed.TotalSeconds -ge 0.1 -and $quiet.Elapsed.TotalSeconds -le $HoldSeconds) {
+            $sp.Write($lastCommand, 0, $F)
+            $repeats++
+            $sinceSent.Restart()
         }
         if ($quiet.Elapsed.TotalSeconds -gt $IdleSeconds) { Note "nothing from MATLAB for $IdleSeconds s"; return }
         Start-Sleep -Milliseconds 2
@@ -73,5 +102,5 @@ finally {
     $listener.Stop()
     if ($sp.IsOpen) { $sp.Close() }
     $sp.Dispose()
-    Note "closed: $toPc bytes to MATLAB, $toBoard bytes to the board"
+    Note "closed: $toPc bytes to MATLAB, $toBoard bytes to the board, $repeats commands repeated"
 }

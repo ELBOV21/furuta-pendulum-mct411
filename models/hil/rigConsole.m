@@ -6,12 +6,14 @@ function fig = rigConsole(port, opts)
 %
 %   CONNECT opens the link. The switches always start OFF. Every change is
 %   sent at once, and the console repeats the command every 0.1 s: that is
-%   the board's heartbeat. If the board hears nothing for 0.5 s (cable out,
-%   MATLAB frozen or closed) it switches MOTOR, ENABLE and SWING-UP off by
-%   itself and keeps them off until it receives them off; the console then
-%   switches its own controls off too and says so. STOP switches all three
-%   off at once. Keep a hand on the 12 V switch: it is still the emergency
-%   stop.
+%   the board's heartbeat. While MATLAB is held up (drawing can stall it up
+%   to about 1 s), the bridge process repeats MATLAB's last command for up to
+%   1 s (rigBridge.ps1, FP-83). If the board hears nothing for 0.5 s (cable
+%   out, bridge gone, or MATLAB frozen or closed for over 1 s) it switches
+%   MOTOR, ENABLE and SWING-UP off by itself and keeps them off until it
+%   receives them off; the console then switches its own controls off too
+%   and says so. STOP switches all three off at once. Keep a hand on the
+%   12 V switch: it is still the emergency stop.
 %
 %   RECORD starts a run; pressing it again saves it into data/ under the
 %   TEST NAME with the NOTE (saveHardwareRun), where loadHardwareRun and
@@ -27,11 +29,10 @@ function fig = rigConsole(port, opts)
 %   the board's state with the voltage the board applies; it resyncs to the
 %   rig every HORIZON seconds (or on RESYNC), and the line under it gives
 %   how far the model drifted from the rig over the last horizon. The line
-%   below it gives the longest heartbeat gap since CONNECT: the board stops
-%   the motor at 0.5 s, so over 0.4 s it turns orange. VIEW = Off stops the
-%   3D drawing (the plots stay) if it does. VIEW starts Off on the rig (the
-%   3D drawing can hold MATLAB long enough to miss the heartbeat) and on in a
-%   replay.
+%   below it counts MATLAB's stalls over 0.4 s since CONNECT: the bridge
+%   holds the heartbeat for 1 s, so over 0.7 s it turns orange. VIEW = Off
+%   stops the 3D drawing (the plots stay) if it does. VIEW starts Off on the
+%   rig (the 3D drawing is what stalls MATLAB most) and on in a replay.
 %   rigConsole(Replay="2026-11-28_pid_swingUp_run1.mat") plays a saved run
 %   through the console instead of the board (FP-81): the switches are sent
 %   nowhere. ReplayStart=40 begins 40 s into the run.
@@ -111,9 +112,14 @@ limitLines = [line(axVolts, NaN, NaN, Color=C.limit, LineStyle=":", LineWidth=1.
     line(axVolts, NaN, NaN, Color=C.limit, LineStyle=":", LineWidth=1.2)];
 voltsLine = line(axVolts, NaN, NaN, Color=C.volts, LineWidth=1);
 xlabel(axVolts, "time since CONNECT (s)");
-for withLegend = [axPendulum, axArm]
-    legend(withLegend, Location="northwest", Box="off", AutoUpdate="off");
-end
+% the legends in the titles, as coloured words: legend objects were the costliest part of
+% each redraw (2026-11-28 profile)
+title(axPendulum, sprintf("Pendulum from upright (deg):  %s pendulum  %s capture region", ...
+    texColour(C.pendulum), texColour(C.band)), FontWeight="normal", FontSize=12);
+title(axArm, sprintf("Arm (deg):  %s arm  %s- - target", texColour(C.arm), texColour(C.target)), ...
+    FontWeight="normal", FontSize=12);
+title(axVolts, sprintf("Motor voltage (V, 50 ms average):  %s voltage  %s\\cdot\\cdot\\cdot MAX VOLTAGE", ...
+    texColour(C.volts), texColour(C.limit)), FontWeight="normal", FontSize=12);
 %% far right: the 3D twin and its model ghost (FP-83)
 side = uigridlayout(layout, [4 1], RowHeight={'1x', 40, 22, 28}, RowSpacing=4, Padding=[0 10 10 10]);
 twinAxes = uiaxes(side);
@@ -154,7 +160,8 @@ end
 
 link = RigLink.empty;
 linkLostAt = NaT;                             % when the board last switched off on a lost link
-refresher = timer(ExecutionMode="fixedSpacing", Period=0.5, BusyMode="drop", TimerFcn=@(~, ~) refresh());
+% 4 redraws a second: the bridge keeps the heartbeat through MATLAB's stalls up to 1 s (FP-83)
+refresher = timer(ExecutionMode="fixedSpacing", Period=0.25, BusyMode="drop", TimerFcn=@(~, ~) refresh());
 fig.CloseRequestFcn = @(~, ~) closeConsole();
 setControls(false);
 setView();                                      % the twin as VIEW starts
@@ -281,13 +288,14 @@ setView();                                      % the twin as VIEW starts
         rows = link.recent(10);
         setText(clock, clockText(), C.muted);
         setText(errorLabel, ghostText(), C.muted);
-        % the heartbeat since CONNECT, leaving out the connect itself (the board is off then)
-        late = h.gapLog(h.gapLog(:, 1) - h.gapLog(:, 2) > 3, 2);   % by when the gap began
+        % MATLAB's stalls since CONNECT, by when they began, leaving out the connect itself (the
+        % board is off then). The bridge keeps the heartbeat for 1 s of them; over 0.7 s comes close
+        late = h.gapLog(h.gapLog(:, 1) - h.gapLog(:, 2) > 3, 2);
         beat = C.muted;
-        if ~isempty(late)
-            beat = C.warn;                       % MATLAB came close to missing the watchdog
+        if any(late > 0.7)
+            beat = C.warn;
         end
-        setText(lagLabel, sprintf("twin lag %.2f s | heartbeat gaps > 0.4 s: %d (max %.2f s)", ...
+        setText(lagLabel, sprintf("twin lag %.2f s | stalls > 0.4 s: %d, max %.2f s", ...
             twinLag, numel(late), max([late; 0])), beat);
         if h.age > 1 || isempty(rows)
             setBadge(linkBadge, "LINK LOST", C.bad);
@@ -511,6 +519,11 @@ C.volts = [0.49 0.18 0.56];
 C.limit = [0.80 0.10 0.10];
 C.band = [0.30 0.75 0.30];   % drawn with alpha: readable in the light and the dark theme
 C.grid = [0.80 0.80 0.80];
+end
+
+function t = texColour(rgb)
+% a TeX colour switch for titles
+t = sprintf("\\color[rgb]{%.2f,%.2f,%.2f}", rgb);
 end
 
 function text = tripMeaning(code)
