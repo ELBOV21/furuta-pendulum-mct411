@@ -1,4 +1,4 @@
-function fig = rigConsole(port)
+function fig = rigConsole(port, opts)
 %rigConsole The window to run the rig: switches, live plots, recording, over the USB serial link (FP-80).
 %   rigConsole() opens the console for rigHardware().port; rigConsole("COM4")
 %   for another port. Build and load the board first with rigBuild (close
@@ -13,12 +13,22 @@ function fig = rigConsole(port)
 %   off at once. Keep a hand on the 12 V switch: it is still the emergency
 %   stop.
 %
-%   RECORD starts a run; pressing it again asks for a test name and a note
-%   and saves the run into data/ (saveHardwareRun), where loadHardwareRun
-%   and swingUpAttempts read it.
+%   RECORD starts a run; pressing it again saves it into data/ under the
+%   TEST NAME with the NOTE (saveHardwareRun), where loadHardwareRun and
+%   swingUpAttempts read it.
+%
+%   The display: a status bar (mode, trip with its meaning, link health,
+%   clocks), and the last 10 s of the pendulum (with the capture band), the
+%   arm (with its target) and the motor voltage (with MAX VOLTAGE), against
+%   the time since CONNECT.
+%   rigConsole(Replay="2026-11-28_pid_swingUp_run1.mat") plays a saved run
+%   through the console instead of the board (FP-81): the switches are sent
+%   nowhere. ReplayStart=40 begins 40 s into the run.
 
 arguments
     port (1,1) string = rigHardware().port
+    opts.Replay (1,1) string = ""
+    opts.ReplayStart (1,1) double = 0
 end
 
 fig = uifigure(Name="Rig console", Position=[100 100 1100 640]);
@@ -64,30 +74,41 @@ recordButton.Layout.Row = 15;
 recordButton.Layout.Column = [1 2];
 
 %% right: what the rig is doing
-right = uigridlayout(layout, [4 1], RowHeight={64, 28, '1x', '1x'});
-status = uilabel(right, Text="Not connected", FontSize=18, FontWeight="bold", WordWrap="on");
-health = uilabel(right, Text="", FontName="Consolas");
-axTheta = uiaxes(right);
-title(axTheta, "Angles (deg): pendulum from upright, arm");
-pendulumLine = line(axTheta, NaN, NaN, Color=[0 0.45 0.74], LineWidth=1.2, DisplayName="pendulum");
-armLine = line(axTheta, NaN, NaN, Color=[0.85 0.33 0.1], DisplayName="arm");
-legend(axTheta, Location="northwest");
-ylim(axTheta, [-45 45]);
-grid(axTheta, "on");
-axVolts = uiaxes(right);
-title(axVolts, "Voltage (V): to the motor");
-voltsLine = line(axVolts, NaN, NaN, Color=[0.3 0.3 0.3]);
-ylim(axVolts, [-12 12]);
-grid(axVolts, "on");
-xlabel(axVolts, "s");
-% Drawing is what costs: with 5 redraws a second of 500 points the window took 80 % of a core
-% and starved the link (2026-11-27). Fixed limits, no mouse interaction, 2 redraws a second.
-for ax = [axTheta, axVolts]
-    xlim(ax, [-10 0]);
-    ax.XLimMode = "manual";
-    ax.YLimMode = "manual";
-    ax.Toolbar.Visible = "off";
-    disableDefaultInteractivity(ax);
+C = consoleColours();
+right = uigridlayout(layout, [5 1], RowHeight={44, 22, '1x', '1x', '1x'}, RowSpacing=6);
+bar = uigridlayout(right, [1 4], ColumnWidth={'1.2x', '1.6x', '1x', '1.6x'}, Padding=0, ColumnSpacing=6);
+modeBadge = badge(bar, "NOT CONNECTED", C.idle);
+tripBadge = badge(bar, "TRIP -", C.idle);
+linkBadge = badge(bar, "LINK -", C.idle);
+clock = uilabel(bar, Text="", FontName="Consolas", FontSize=13, HorizontalAlignment="right");
+status = uilabel(right, Text="", FontSize=13, WordWrap="on");
+axPendulum = timeAxes(right, "Pendulum from upright (deg)", [-30 30]);
+previous = gainSet("rig");                     % the board runs the rig's capture region (params/rigGains.m)
+capture = rad2deg(controlRequirements().captureTheta1);
+gainSet(previous);
+patch(axPendulum, [-1e6 1e6 1e6 -1e6], capture*[-1 -1 1 1], C.band, EdgeColor="none", ...
+    FaceAlpha=0.25, DisplayName="capture region");
+yline(axPendulum, 0, Color=C.grid, HandleVisibility="off");
+pendulumLine = line(axPendulum, NaN, NaN, Color=C.pendulum, LineWidth=1.4, DisplayName="pendulum");
+downText = text(axPendulum, 0, 0, "", Units="normalized", Position=[0.5 0.5], HorizontalAlignment="center", ...
+    FontSize=14, FontWeight="bold", Color=C.muted);
+axArm = timeAxes(right, "Arm (deg)", [-90 90]);
+targetLine = line(axArm, NaN, NaN, Color=C.target, LineStyle="--", LineWidth=1.2, DisplayName="target");
+armLine = line(axArm, NaN, NaN, Color=C.arm, LineWidth=1.4, DisplayName="arm");
+axVolts = timeAxes(right, "Motor voltage (V)", [-12 12]);
+limitLines = [line(axVolts, NaN, NaN, Color=C.limit, LineStyle=":", LineWidth=1.2), ...
+    line(axVolts, NaN, NaN, Color=C.limit, LineStyle=":", LineWidth=1.2)];
+voltsLine = line(axVolts, NaN, NaN, Color=C.volts, LineWidth=1);
+xlabel(axVolts, "time since CONNECT (s)");
+for withLegend = [axPendulum, axArm]
+    legend(withLegend, Location="northwest", Box="off", AutoUpdate="off");
+end
+startStep = NaN;                                % the board's step count when the link opened
+connectedAt = NaT;
+recordedSince = NaT;
+replay = opts.Replay ~= "";
+if replay
+    portField.Value = "REPLAY";
 end
 
 link = RigLink.empty;
@@ -117,7 +138,11 @@ setControls(false);
     function toggleConnection()
         if isempty(link)
             try
-                link = RigLink(portField.Value);
+                if replay
+                    link = RigLink(rigReplayTransport(opts.Replay, Start=opts.ReplayStart));
+                else
+                    link = RigLink(portField.Value);
+                end
             catch err
                 uialert(fig, err.message, "Could not open " + portField.Value);
                 link = RigLink.empty;
@@ -128,6 +153,8 @@ setControls(false);
             swing.Value = "Off";
             send();
             connectButton.Text = "DISCONNECT";
+            startStep = NaN;
+            connectedAt = datetime("now");
             setControls(true);
             start(refresher);
         else
@@ -139,7 +166,10 @@ setControls(false);
             delete(link);                       % sends all off, closes the port
             link = RigLink.empty;
             connectButton.Text = "CONNECT";
-            status.Text = "Not connected";
+            setBadge(modeBadge, "NOT CONNECTED", C.idle);
+            setBadge(tripBadge, "TRIP -", C.idle);
+            setBadge(linkBadge, "LINK -", C.idle);
+            setText(clock, "", C.muted);
             setControls(false);
         end
     end
@@ -173,10 +203,12 @@ setControls(false);
         end
         if recordButton.Value
             link.startRecording();
+            recordedSince = datetime("now");
             recordButton.Text = "STOP RECORDING AND SAVE";
             recordButton.BackgroundColor = [1 0.8 0.8];
         else
             run = link.stopRecording();
+            recordedSince = NaT;
             recordButton.Text = "RECORD";
             recordButton.BackgroundColor = [0.96 0.96 0.96];
             if numel(run.t) < 2
@@ -187,7 +219,7 @@ setControls(false);
                 file = saveHardwareRun(testName.Value, note.Value, Run=run);
                 link.sendCommand();               % which blocks MATLAB's timers
                 [~, name] = fileparts(file);
-                status.Text = "Saved " + name + sprintf(" (%.0f s, %d frames lost)", run.t(end), run.link.lostFrames);
+                setText(status, "Saved " + name + sprintf(" (%.0f s, %d frames lost)", run.t(end), run.link.lostFrames), C.good);
             catch err
                 uialert(fig, err.message, "Could not save the run");
             end
@@ -200,41 +232,86 @@ setControls(false);
         end
         h = link.health();
         rows = link.recent(10);
+        setText(clock, clockText(), C.muted);
         if h.age > 1 || isempty(rows)
-            setText(status, "NO DATA from the board for " + sprintf("%.0f s", h.age) + ...
-                ": is it built and loaded (rigBuild), and the port right? The board switches the motor off by itself.", [0.85 0 0]);
-        else
-            last = rows(end, :);
-            col = @(name) last(RigLink.Columns == name);
-            modeName = string(ControlMode(col("mode")));
-            text = "Mode: " + modeName + "   Trip: " + col("trip");
-            colour = [0 0 0];
-            if h.latched && (string(motor.Value) == "On" || string(enable.Value) == "On")   % Value is char
-                motor.Value = "Off";                  % the board switched off: show it, and arm it again
-                enable.Value = "Off";
-                swing.Value = "Off";
-                send();
-                linkLostAt = datetime("now");
-            end
-            if seconds(datetime("now") - linkLostAt) < 15   % keep the warning up long enough to read
-                text = "The link was lost, so the board switched MOTOR, ENABLE and SWING-UP off. Switch them on again to continue.";
-                colour = [0.85 0 0];
-            elseif col("trip") ~= 0
-                colour = [0.85 0 0];
-            end
-            setText(status, text, colour);
-            plotted = rows(mod(rows(:, 2), 10) == 0, :);  % every 10th step (20 Hz): the plots stay cheap
-            if isempty(plotted)
-                plotted = rows(end, :);
-            end
-            t = (plotted(:, 2) - rows(end, 2))*furutaParams().Ts;
-            theta1 = rad2deg(wrapToPi(plotted(:, 4)));
-            set(pendulumLine, XData=t, YData=theta1);
-            set(armLine, XData=t, YData=rad2deg(plotted(:, 3)));
-            set(voltsLine, XData=t, YData=plotted(:, RigLink.Columns == "uMotor"));
+            setBadge(linkBadge, "LINK LOST", C.bad);
+            setText(status, "No data from the board for " + sprintf("%.0f s", min(h.age, 999)) + ...
+                ": is it built and loaded (rigBuild), and the port right? The board switches the motor off by itself.", C.bad);
+            return
         end
-        setText(health, sprintf("frames %d   lost %d   bad %d   %s", h.frames, h.lost, h.bad, ...
-            string(repmat("RECORDING", 1, link.Recording))), [0 0 0]);
+        last = rows(end, :);
+        col = @(name) last(RigLink.Columns == name);
+        if isnan(startStep)
+            startStep = rows(1, 2);
+        end
+        % status bar
+        mode = ControlMode(col("mode"));
+        setBadge(modeBadge, upper(string(mode)), C.mode.(string(mode)));
+        trip = col("trip");
+        if trip == 0
+            setBadge(tripBadge, "NO TRIP", C.good);
+        else
+            setBadge(tripBadge, "TRIP " + trip + ": " + tripMeaning(trip), C.bad);
+        end
+        if h.lost == 0 && h.bad == 0
+            setBadge(linkBadge, "LINK OK", C.good);
+        else
+            setBadge(linkBadge, sprintf("LINK %d lost %d bad", h.lost, h.bad), C.warn);
+        end
+        message = sprintf("frames %d", h.frames);
+        colour = C.muted;
+        if replay
+            message = "REPLAY of " + opts.Replay + " (the switches are sent nowhere). " + message;
+        end
+        if h.latched && (string(motor.Value) == "On" || string(enable.Value) == "On")   % Value is char
+            motor.Value = "Off";                  % the board switched off: show it, and arm it again
+            enable.Value = "Off";
+            swing.Value = "Off";
+            send();
+            linkLostAt = datetime("now");
+        end
+        if seconds(datetime("now") - linkLostAt) < 15   % keep the warning up long enough to read
+            message = "The link was lost, so the board switched MOTOR, ENABLE and SWING-UP off. Switch them on again to continue.";
+            colour = C.bad;
+        end
+        if ~startsWith(status.Text, "Saved ") || seconds(datetime("now") - connectedAt) < 1 || isequal(colour, C.bad)
+            setText(status, message, colour);
+        end
+        % plots: every 10th step (20 Hz), the last 10 s, time since CONNECT
+        pick = mod(rows(:, 2), 10) == 0;
+        pick(end) = true;                        % always the newest one
+        plotted = rows(pick, :);
+        Ts = furutaParams().Ts;
+        t = (plotted(:, 2) - startStep)*Ts;
+        now_ = (last(2) - startStep)*Ts;
+        window = [max(0, now_ - 10), max(10, now_)];
+        theta1 = rad2deg(wrapToPi(plotted(:, 4)));
+        shown = theta1;
+        shown(abs(shown) > 45) = NaN;            % hanging or falling: off this scale
+        set(pendulumLine, XData=t, YData=shown);
+        if abs(theta1(end)) > 45
+            downText.String = sprintf("pendulum down (%.0f%s)", theta1(end), char(176));
+        else
+            downText.String = "";
+        end
+        set(armLine, XData=t, YData=rad2deg(plotted(:, 3)));
+        set(targetLine, XData=window, YData=link.Theta0RefDeg*[1 1]);
+        % the 50 ms average: sampled at 20 Hz, the rig's 11 Hz chatter would alias into noise
+        volts = movmean(rows(:, RigLink.Columns == "uMotor"), 10);
+        set(voltsLine, XData=t, YData=volts(pick));
+        limit = min(link.MaxVoltage, furutaParams().uLimit);
+        set(limitLines(1), XData=window, YData=[limit limit]);
+        set(limitLines(2), XData=window, YData=-[limit limit]);
+        for scrolled = [axPendulum, axArm, axVolts]
+            scrolled.XLim = window;
+        end
+    end
+
+    function text_ = clockText()
+        text_ = "connected " + mmss(datetime("now") - connectedAt);
+        if ~isnat(recordedSince)
+            text_ = text_ + "   REC " + mmss(datetime("now") - recordedSince);
+        end
     end
 
     function setText(box, text, colour)
@@ -245,6 +322,35 @@ setControls(false);
         if ~isequal(box.FontColor, colour)
             box.FontColor = colour;
         end
+    end
+
+    function b = badge(parent, text, colour)
+        b = uilabel(parent, Text=text, FontSize=14, FontWeight="bold", HorizontalAlignment="center", ...
+            FontColor="white", BackgroundColor=colour);
+    end
+
+    function setBadge(b, text, colour)
+        if b.Text ~= text
+            b.Text = text;
+        end
+        if ~isequal(b.BackgroundColor, colour)
+            b.BackgroundColor = colour;
+        end
+    end
+
+    function made = timeAxes(parent, name, limits)
+        made = uiaxes(parent);
+        title(made, name, FontWeight="normal", FontSize=12);
+        hold(made, "on");
+        grid(made, "on");
+        made.GridColor = C.grid;
+        made.YLim = limits;
+        made.XLim = [0 10];
+        % drawing is what costs: fixed limits, no mouse interaction, 2 redraws a second (2026-11-27)
+        made.XLimMode = "manual";
+        made.YLimMode = "manual";
+        made.Toolbar.Visible = "off";
+        disableDefaultInteractivity(made);
     end
 
     function setControls(on)
@@ -267,4 +373,39 @@ setControls(false);
         end
         delete(fig);
     end
+end
+
+function C = consoleColours()
+% one palette for the console: status colours and plot colours
+C.text = [0.15 0.15 0.15];
+C.muted = [0.58 0.58 0.58];   % mid grey: readable in the light and the dark theme
+C.good = [0.13 0.55 0.13];
+C.warn = [0.85 0.55 0.0];
+C.bad = [0.80 0.10 0.10];
+C.idle = [0.55 0.55 0.55];
+C.mode = struct(Idle=[0.55 0.55 0.55], SwingUp=[0.90 0.55 0.10], Stabilize=[0.13 0.55 0.13], ...
+    SafeStop=[0.80 0.10 0.10], Recover=[0.20 0.40 0.85]);
+C.pendulum = [0.00 0.45 0.74];
+C.arm = [0.85 0.33 0.10];
+C.target = [0.30 0.30 0.30];
+C.volts = [0.49 0.18 0.56];
+C.limit = [0.80 0.10 0.10];
+C.band = [0.30 0.75 0.30];   % drawn with alpha: readable in the light and the dark theme
+C.grid = [0.80 0.80 0.80];
+end
+
+function text = tripMeaning(code)
+% the safety trip's reasons (models/hil/safetyTrip.m)
+switch code
+    case 1, text = "arm past 120" + char(176);
+    case 2, text = "arm too fast";
+    case 3, text = "sensor read failed";
+    case 4, text = "voltage pinned";
+    otherwise, text = "code " + code;
+end
+end
+
+function text = mmss(d)
+s = max(0, seconds(d));
+text = sprintf("%02d:%02d", floor(s/60), floor(mod(s, 60)));
 end
