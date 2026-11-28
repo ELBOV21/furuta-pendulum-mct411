@@ -37,5 +37,6 @@ Screenshots and plots for the report, saved as the work is done. Name: `fpNN-wha
 | `fp71-sign-check.png` | First hardware run with the motor output forced to zero: the pendulum held near upright and leaned by hand, and the LQR voltage the controller computed (not applied). The voltage follows the θ1 reading (correlation +0.90); that reading was mirrored, found and corrected in FP-74 | FP-71 | `analysis/hardwareSignCheck.m` |
 | `fp72-velocity-filter.png` | Choice of the velocity filter cutoff (30 Hz): loop margins, simulated voltage chatter against pendulum rms, the estimate error on a hardware swing over Ts and over the measured interval, and the step gaps of the board with full logging and with only the gaps logged | FP-72, FP-107 | `analysis/velocityFilter.m` |
 | `fp58-wiring-diagram.png` | Wiring of the ESP32, MD10C, motor, MT6701, E-stop and XL4015 buck (PNG of `hardware/wiring-diagram.svg`) | FP-58 | SVG rendered at 1800 × 1360 |
+| `fp81-rig-console.png` | The rig console (`rigConsole`) replaying a swing-up run: mode, trip and link badges, the time since CONNECT, and the last 10 s of the pendulum (capture band), the arm (target) and the motor voltage (50 ms average, MAX VOLTAGE limits) | FP-81 | `rigConsole(Replay=...)`, `exportapp` |
 
 Regenerate a figure after the numbers behind it change (for example a new value in `params/furutaParams.m`).
