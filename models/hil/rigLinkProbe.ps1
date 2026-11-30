@@ -39,18 +39,18 @@ try {
         $n = $sp.BytesToRead
         if ($n -gt 0) { $tmp = New-Object byte[] $n; $r = $sp.Read($tmp, 0, $n); $buf.AddRange([byte[]]$tmp[0..($r - 1)]) }
         $a = $buf.ToArray(); $i = 0
-        while ($i + 58 -le $a.Length) {
+        while ($i + 60 -le $a.Length) {
             if ($a[$i] -eq 0xA5 -and $a[$i + 1] -eq 0x5A) {
-                $crc = Crc16 $a ($i + 2) 54
-                $got = [int]$a[$i + 56] + 256 * [int]$a[$i + 57]
+                $crc = Crc16 $a ($i + 2) 56
+                $got = [int]$a[$i + 58] + 256 * [int]$a[$i + 59]
                 if ($a[$i + 2] -eq 1 -and $crc -eq $got) {
                     $s = [BitConverter]::ToUInt16($a, $i + 3)
                     if ($lastSeq -ge 0) { $d = ($s - $lastSeq + 65536) % 65536 - 1; if ($d -gt 0) { $lost += $d } }
                     $lastSeq = $s; $good++
                     $gap = [BitConverter]::ToUInt16($a, $i + 3 + 46); $gapSum += $gap; if ($gap -gt $gapMax) { $gapMax = $gap }; if ($gap -gt 6000) { $over6++ }
                     $last = @{ seq = $s; step = [BitConverter]::ToUInt32($a, $i + 5); theta1 = [BitConverter]::ToSingle($a, $i + 13);
-                               mode = $a[$i + 45]; trip = $a[$i + 46]; flags = $a[$i + 47]; cmdSeq = $a[$i + 55] }
-                    $i += 58; continue
+                               mode = $a[$i + 45]; trip = $a[$i + 46]; flags = $a[$i + 47]; cmdSeq = $a[$i + 57] }
+                    $i += 60; continue
                 }
                 $bad++
             }

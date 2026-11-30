@@ -324,7 +324,7 @@ setView();                                      % the twin as VIEW starts
         end
         reads = col("failedReads");
         newReads = mod(reads - rows(1, RigLink.Columns == "failedReads"), 65536);   % in the last 10 s
-        message = sprintf("frames %d   missed sensor reads %d (%d in the last 10 s)", h.frames, reads, newReads);
+        message = sprintf("frames %d   sensor reads: %d missed (%d in the last 10 s), %d repeated", h.frames, reads, newReads, col("readRetries"));
         colour = C.muted;
         if newReads > 0
             colour = C.warn;

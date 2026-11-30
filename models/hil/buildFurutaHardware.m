@@ -83,8 +83,9 @@ add_block("simulink/Sinks/Out1", s + "/failedReads", Position=[760 193 790 207])
 add_block("simulink/Sinks/Out1", s + "/peakGapUs", Position=[760 243 790 257]);
 add_block("simulink/Sinks/Out1", s + "/overruns", Position=[760 293 790 307]);
 add_block("simulink/Sinks/Out1", s + "/gapUs", Position=[760 343 790 357]);
+add_block("simulink/Sinks/Out1", s + "/readRetries", Position=[760 393 790 407]);
 fcn(s + "/Drivers", [80 60 260 260], [
-    "function [armCounts, pendulumRaw, failedReads, peakGapUs, overruns, gapUs] = drivers(io)"
+    "function [armCounts, pendulumRaw, failedReads, peakGapUs, overruns, gapUs, readRetries] = drivers(io)"
     "% Reads both sensors once per step: the arm encoder through the ESP32"
     "% pulse counter, the MT6701 over I2C with a bounded wait. Counts failed"
     "% reads and implausible jumps, and the longest gap between steps"
@@ -93,18 +94,20 @@ fcn(s + "/Drivers", [80 60 260 260], [
     "% step (the first steps include the sensors' set-up). gapUs is this step's"
     "% gap, logged so the true sample times can be rebuilt. Outputs 0 in"
     "% simulation on the PC."
-    "persistent pendulum failed peak late steps"
+    "persistent pendulum failed peak late steps again"
     "if isempty(pendulum)"
     "    pendulum = pendulumReading();"
     "    failed = int32(0);"
     "    peak = int32(0);"
     "    late = int32(0);"
+    "    again = int32(0);"
     "    steps = int32(0);"
     "end"
     "armCounts = int32(0);"
     "pendulumRaw = int32(0);"
     "ok = int32(1);"
     "readUs = int32(0);"
+    "retries = int32(0);"
     "gap = int32(0);"
     "if coder.target('Rtw')"
     "    src = coder.const(@feval, 'hilSourceFolder');   % found at code-generation time"
@@ -115,11 +118,12 @@ fcn(s + "/Drivers", [80 60 260 260], [
     "    coder.cinclude('mt6701_i2c.h');"
     "    gap = coder.ceval('stepGapUs');"
     "    armCounts = coder.ceval('pcntEncoderRead', int32(io.pcntUnit), int32(io.encoderPinA), int32(io.encoderPinB), int32(io.encoderGlitchNs));"
-    "    pendulumRaw = coder.ceval('mt6701Read', int32(io.sdaPin), int32(io.sclPin), int32(io.i2cHz), int32(io.i2cTimeoutMs), coder.wref(ok), coder.wref(readUs));"
+    "    pendulumRaw = coder.ceval('mt6701Read', int32(io.sdaPin), int32(io.sclPin), int32(io.i2cHz), int32(io.i2cTimeoutMs), coder.wref(ok), coder.wref(readUs), coder.wref(retries));"
     "end"
     "% a missed read (failed, or an impossible jump) keeps the last good angle (pendulumReading)"
     "[pendulumRaw, missed, pendulum] = pendulumReading(pendulumRaw, ok, pendulum, io.glitchCounts);"
     "failed = failed + int32(missed);"
+    "again = again + retries;        % reads made again in the same step (mt6701Read)"
     "steps = min(steps + 1, int32(10));"
     "if steps > 2"
     "    peak = max(peak, gap);"
@@ -131,6 +135,7 @@ fcn(s + "/Drivers", [80 60 260 260], [
     "peakGapUs = peak;"
     "overruns = late;"
     "gapUs = gap;"
+    "readRetries = again;"
     "end"], "io", "int32");
 fcn(s + "/ToRadians", [380 60 560 140], [
     "function [theta0, theta1] = toRadians(armCounts, pendulumRaw, P)"
@@ -164,6 +169,7 @@ set_param(add_line(s, "Drivers/4", "peakGapUs/1", autorouting="smart"), Name="pe
 add_block("simulink/Sinks/Terminator", b("peakGapUsEnd"), Position=[260 196 280 214], ShowName="off");   % the PC computes it from gapUs
 set_param(add_line(s, "Drivers/5", "overruns/1", autorouting="smart"), Name="overruns");
 set_param(add_line(s, "Drivers/6", "gapUs/1", autorouting="smart"), Name="gapUs");
+set_param(add_line(s, "Drivers/7", "readRetries/1", autorouting="smart"), Name="readRetries");
 add_line(s, "Drivers/6", "ToSeconds/1", autorouting="smart");
 set_param(add_line(s, "ToSeconds/1", "Pack/3", autorouting="smart"), Name="dt");
 set_param(add_line(s, "uMotorPrevious/1", "Pack/4", autorouting="smart"), Name="uMotor");
@@ -280,13 +286,13 @@ add_block("simulink/Ports & Subsystems/Subsystem", o, Position=[820 250 980 380]
 delete_line(o, "In1/1", "Out1/1");
 delete_block(o + "/Out1");
 inputs = ["sensors", "status", "u", "uMotor", "trip", "gapUs", "failedReads", "overruns", ...
-    "motorEnable", "commands", "linkFlags", "cmdSeq"];
+    "motorEnable", "commands", "linkFlags", "cmdSeq", "readRetries"];
 set_param(o + "/In1", Name=inputs(1), Position=[30 43 60 57]);
 for k = 2:numel(inputs)
     add_block("simulink/Sources/In1", o + "/" + inputs(k), Position=[30 43 + 40*(k - 1) 60 57 + 40*(k - 1)]);
 end
 fcn(o + "/Send", [180 30 420 500], [
-    "function send(sensors, status, u, uMotor, trip, gapUs, failedReads, overruns, motorEnable, commands, linkFlags, cmdSeq, baud)"
+    "function send(sensors, status, u, uMotor, trip, gapUs, failedReads, overruns, motorEnable, commands, linkFlags, cmdSeq, readRetries, baud)"
     "% Packs this step's telemetry frame (rigTelemetryPack) and hands it to the"
     "% serial driver, which sends it in the background; a frame that does not"
     "% fit the transmit buffer is dropped whole (the PC sees the gap)."
@@ -301,7 +307,7 @@ fcn(o + "/Send", [180 30 420 500], [
     "    16*double(commands.swingUp) + 32*double(status.saturated) + 64*double(status.gateOpen);"
     "frame = rigTelemetryPack(seq, step, [sensors.theta0 sensors.theta1], status.xHat, ..."
     "    [status.uRequest u uMotor], [double(status.mode) double(trip) flags double(commands.law)], ..."
-    "    [double(gapUs) double(failedReads) double(overruns)], double(cmdSeq));"
+    "    [double(gapUs) double(failedReads) double(overruns) double(readRetries)], double(cmdSeq));"
     "if coder.target('Rtw')"
     "    src = coder.const(@feval, 'hilSourceFolder');"
     "    coder.updateBuildInfo('addSourceFiles', 'rig_link.c', src);"
@@ -318,6 +324,7 @@ end
 % so no line crosses the diagram (FP-66). The main flow is wired.
 taps = ["Sensors/1", "sensors", "[260 94 330 110]"; "Sensors/2", "failedReads", "[260 118 330 134]"; ...
     "Sensors/4", "overruns", "[260 142 330 158]"; "Sensors/5", "gapUs", "[260 166 330 182]"; ...
+    "Sensors/6", "readRetries", "[260 190 330 206]"; ...
     "Link In/1", "commands", "[260 290 330 306]"; "Link In/2", "motorEnable", "[260 314 330 330]"; ...
     "Link In/3", "maxVoltage", "[260 338 330 354]"; "Link In/4", "linkFlags", "[260 362 330 378]"; ...
     "Link In/5", "cmdSeq", "[260 386 330 402]"; ...

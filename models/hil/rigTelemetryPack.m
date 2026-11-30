@@ -4,8 +4,8 @@ function frame = rigTelemetryPack(seq, step, theta, xHat, volts, codes, counts, 
 %     seq     frame counter (wraps at 65536)      step    control step count
 %     theta   [theta0 theta1] measured (rad)      xHat    estimated state (4)
 %     volts   [uRequest u uMotor] (V)             codes   [mode trip flags law]
-%     counts  [gapUs failedReads overruns]        cmdSeq  last command's seq
-%   Returns a 1-by-58 uint8 row. Supports code generation.
+%     counts  [gapUs failedReads overruns readRetries]   cmdSeq  last command's seq
+%   Returns a 1-by-60 uint8 row. Supports code generation.
 %#codegen
 F = rigLinkFormat();
 payload = [ ...

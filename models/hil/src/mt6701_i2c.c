@@ -11,12 +11,22 @@
 #include "freertos/FreeRTOS.h"
 #include "driver/i2c.h"
 #include "esp_timer.h"
+#include "esp_rom_sys.h"
 
 #define I2C_PORT I2C_NUM_0
 #define MT6701_ADDRESS 0x06      /* default 7-bit address */
 #define ANGLE_REGISTER 0x03      /* angle<13:6>, then 0x04 holds angle<5:0> in bits 7:2 */
 
+/* Retries (FP-74). On 2026-11-30 the missed reads came at one PWM pulse width, as
+ * if the motor's switching edge hit the same bit of the transfer: the 5 ms step is
+ * exactly 100 periods of the 20 kHz PWM. The wait before a retry varies so that it
+ * starts at another moment of the PWM period. No retry after RETRY_BUDGET_US: the
+ * step has 5 ms, and one read can wait timeoutMs (2 ms). */
+#define MAX_RETRIES 2
+#define RETRY_BUDGET_US 1000
+
 static uint8_t ready;
+static uint32_t wait;
 static int32_t lastAngle;
 static int64_t lastStep;
 
@@ -38,12 +48,13 @@ static esp_err_t setupBus(int sdaPin, int sclPin, uint32_t clockHz)
 }
 
 int32_t mt6701Read(int32_t sdaPin, int32_t sclPin, int32_t clockHz, int32_t timeoutMs,
-                   int32_t *ok, int32_t *readUs)
+                   int32_t *ok, int32_t *readUs, int32_t *retries)
 {
     const uint8_t angleRegister = ANGLE_REGISTER;
     uint8_t data[2] = {0, 0};
     int64_t start = esp_timer_get_time();
     esp_err_t result = ESP_OK;
+    int32_t tries = 0;
 
     if (!ready) {
         result = setupBus((int)sdaPin, (int)sclPin, (uint32_t)clockHz);
@@ -52,11 +63,19 @@ int32_t mt6701Read(int32_t sdaPin, int32_t sclPin, int32_t clockHz, int32_t time
     if (result == ESP_OK) {
         result = i2c_master_write_read_device(I2C_PORT, MT6701_ADDRESS, &angleRegister, 1,
                                               data, 2, timeoutMs / portTICK_PERIOD_MS);
+        while (result != ESP_OK && tries < MAX_RETRIES && esp_timer_get_time() - start < RETRY_BUDGET_US) {
+            wait = (wait + 17) % 47;             /* 5 to 51 us, another moment of the 50 us period */
+            esp_rom_delay_us(5 + wait);
+            tries++;
+            result = i2c_master_write_read_device(I2C_PORT, MT6701_ADDRESS, &angleRegister, 1,
+                                                  data, 2, timeoutMs / portTICK_PERIOD_MS);
+        }
     }
     if (result == ESP_OK) {
         lastAngle = ((int32_t)data[0] << 6) | (data[1] >> 2);
     }
     *ok = (result == ESP_OK);
+    *retries = tries;
     *readUs = (int32_t)(esp_timer_get_time() - start);
     return lastAngle;
 }

@@ -40,7 +40,7 @@ classdef SimulatedRigBoard < handle
                 flags = status.linkOk + 2*status.latched + 4*applied.motor + 8*applied.enable + 16*applied.swingUp;
                 theta = [0.1*sin(board.Steps*Ts), pi - 0.01*board.Steps*Ts];
                 frame = rigTelemetryPack(board.Seq, board.Steps, theta, [theta 0 0], [0 0 0], ...
-                    [0 0 flags double(applied.law)], [5000 0 0], double(status.cmdSeq));
+                    [0 0 flags double(applied.law)], [5000 0 0 0], double(status.cmdSeq));
                 if board.Drop > 0
                     board.Drop = board.Drop - 1;
                     continue

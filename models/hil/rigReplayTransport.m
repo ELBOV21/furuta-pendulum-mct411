@@ -29,7 +29,7 @@ frames = cell(n, 1);
 for k = 1:n
     frames{k} = rigTelemetryPack(k, k, [run.theta0(k) run.theta1(k)], run.xHat(k, :), ...
         [run.uRequest(k) run.u(k) run.uMotor(k)], [run.mode(k) max(run.trip(k), 0) flags(k) law], ...
-        [run.gapUs(k) run.failedReads run.overruns], 0);
+        [run.gapUs(k) run.failedReads run.overruns 0], 0);
 end
 state.started = tic;
 state.sent = min(n - 1, round(opts.Start/P.Ts));
