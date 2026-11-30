@@ -35,14 +35,16 @@ classdef tSafetyTrip < matlab.unittest.TestCase
 
         function eachFaultTrips(testCase)
             io = testCase.io;
-            % 1 arm angle, 2 arm speed, 3 a failed read (baseline 5 at start)
+            % 1 arm angle, 2 arm speed, 3 missed reads in a row (baseline 5 at start)
             [~, s1] = testCase.step(1, 1.01*io.tripArmLimit, 0, 0, 4, 1, safetyTrip());
             s2 = safetyTrip();
             for k = 1:round(io.tripSpeedTime/testCase.Ts) + 1                 % fast for longer than tripSpeedTime
                 [~, s2] = testCase.step(1, 0, -1.01*io.tripArmSpeed, 0, 4, 1, s2);
             end
             [~, s3] = testCase.step(1, 0, 0, 5, 4, 1, safetyTrip());
-            [u3, s3] = testCase.step(1, 0, 0, 6, 4, 1, s3);
+            for k = 1:io.tripReadsInARow
+                [u3, s3] = testCase.step(1, 0, 0, 5 + k, 4, 1, s3);
+            end
             testCase.verifyEqual([s1.code, s2.code, s3.code], [1, 2, 3]);
             testCase.verifyEqual(u3, 0);
         end
@@ -158,13 +160,78 @@ classdef tSafetyTrip < matlab.unittest.TestCase
 
         function sensorFaultStaysUntilMotorEnableIsZero(testCase)
             [~, state] = testCase.step(1, 0, 0, 5, 4, 1, safetyTrip());
-            [~, state] = testCase.step(1, 0, 0, 6, 4, 1, state);                 % trip 3
+            last = 5 + testCase.io.tripReadsInARow;
+            for failed = 6:last
+                [~, state] = testCase.step(1, 0, 0, failed, 4, 1, state);        % trip 3
+            end
             for k = 1:2*round(testCase.io.rearmTime/testCase.Ts)
-                [u, state] = testCase.step(0, 0, 0, 6, 4, 1, state);             % safe, but no re-arm
+                [u, state] = testCase.step(0, 0, 0, last, 4, 1, state);          % safe, but no re-arm
             end
             testCase.verifyEqual([u, state.code], [0, 3]);
-            [~, state] = testCase.step(0, 0, 0, 6, 4, 0, state);
+            [~, state] = testCase.step(0, 0, 0, last, 4, 0, state);
             testCase.verifyEqual(state.code, 0);
+            [u, state] = testCase.step(1, 0, 0, last, 4, 1, state);              % MOTOR on again: runs
+            testCase.verifyEqual([u, state.code], [1, 0]);
+        end
+
+        function ridesThroughMissedReads(testCase)
+            % two in a row, well apart: 5 in any second (200 steps) pass, the sixth trips
+            state = safetyTrip();
+            failed = 0;
+            [~, state] = testCase.step(1, 0, 0, failed, 4, 1, state);
+            for k = 1:1000                                                       % 2 missed every 100 steps: 4 in a second
+                failed = failed + double(any(mod(k, 100) == [0 1]));
+                [u, state] = testCase.step(1, 0, 0, failed, 4, 1, state);
+                testCase.assertEqual([u, state.code], [1, 0], sprintf("step %d", k));
+            end
+        end
+
+        function tooManyMissedReadsInASecondTrip(testCase)
+            state = safetyTrip();
+            [~, state] = testCase.step(1, 0, 0, 0, 4, 1, state);
+            failed = 0;
+            for k = 1:120                                                        % one missed every 20 steps
+                failed = failed + double(mod(k, 20) == 0);
+                [u, state] = testCase.step(1, 0, 0, failed, 4, 1, state);
+                testCase.assertEqual(state.code, 3*double(failed > testCase.io.tripReadsPerSecond), sprintf("%d missed", failed));
+            end
+            testCase.verifyEqual([u, state.code, failed], [0, 3, 6]);
+        end
+
+        function aDeadSensorTripsInThreeSteps(testCase)
+            % ... and again in three steps if MOTOR is switched on with it still dead
+            state = safetyTrip();
+            [~, state] = testCase.step(1, 0, 0, 0, 4, 1, state);
+            failed = 0;
+            for again = 1:2
+                for k = 1:3
+                    failed = failed + 1;
+                    [u, state] = testCase.step(1, 0, 0, failed, 4, 1, state);
+                    testCase.verifyEqual(state.code, 3*double(k == 3));
+                end
+                testCase.verifyEqual(u, 0);
+                failed = failed + 1;
+                [~, state] = testCase.step(1, 0, 0, failed, 4, 0, state);        % MOTOR off
+            end
+        end
+
+        function missedReadsKeepTheLastAngle(testCase)
+            glitch = testCase.io.glitchCounts;
+            state = pendulumReading();
+            [raw, missed, state] = pendulumReading(int32(0), int32(0), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([-1 1]));           % nothing good yet
+            [raw, missed, state] = pendulumReading(int32(16380), int32(1), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([16380 0]));
+            [raw, missed, state] = pendulumReading(int32(5), int32(1), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([5 0]));            % over the wrap: not a jump
+            [raw, missed, state] = pendulumReading(int32(0), int32(0), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([5 1]));            % failed: held
+            [raw, missed, state] = pendulumReading(int32(8000), int32(1), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([5 1]));            % impossible jump: held
+            [raw, missed, state] = pendulumReading(int32(8001), int32(1), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([8001 1]));         % third in a row: taken, still missed
+            [raw, missed] = pendulumReading(int32(8003), int32(1), state, glitch);
+            testCase.verifyEqual([raw, int32(missed)], int32([8003 0]));
         end
 
         function balancingInSimulationDoesNotTrip(testCase)

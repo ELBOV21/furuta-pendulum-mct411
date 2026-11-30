@@ -9,7 +9,11 @@ function [uMotor, state] = safetyTrip(u, theta0, dtheta0, failedReads, maxVoltag
 %     2  the arm faster than io.tripArmSpeed (rad/s, estimated) for longer
 %        than io.tripSpeedTime (s): the gear play makes the motor-side speed
 %        estimate rattle above the limit for a few ms (run M, 2026-11-21)
-%     3  a failed sensor read (failedReads went up)
+%     3  missed pendulum reads (failedReads went up, pendulumReading):
+%        io.tripReadsInARow in a row (3: 15 ms), or more than
+%        io.tripReadsPerSecond in the last 200 steps (5 in 1 s). Until then
+%        the controller gets the last good angle. One missed read in 200 a
+%        second stopped the motor for good before (2026-11-30)
 %     4  the voltage pinned at maxVoltage for longer than io.tripPinnedTime (s)
 %   state.code holds the reason (0 while not tripped).
 %
@@ -36,7 +40,8 @@ function [uMotor, state] = safetyTrip(u, theta0, dtheta0, failedReads, maxVoltag
 %   the 12 V switch is the manual stop. docs/rig-checklist.md lists them.
 
 if nargin == 0
-    uMotor = struct(code=0, pinnedSteps=0, failedReads=-1, fastSteps=0, quietSteps=0);
+    uMotor = struct(code=0, pinnedSteps=0, failedReads=-1, fastSteps=0, quietSteps=0, ...
+        missedInARow=0, missed=false(1, 200));
     return
 end
 
@@ -44,11 +49,20 @@ if state.failedReads < 0
     state.failedReads = failedReads;   % the count at start is the baseline
 end
 uMotor = 0;
+missedNow = failedReads > state.failedReads;
+if missedNow
+    state.missedInARow = state.missedInARow + 1;
+else
+    state.missedInARow = 0;
+end
+state.missed = [missedNow, state.missed(1:end-1)];
 if motorEnable == 0
     state.code = 0;
     state.pinnedSteps = 0;
     state.fastSteps = 0;
     state.quietSteps = 0;
+    state.missedInARow = 0;
+    state.missed(:) = false;
 else
     limit = max(maxVoltage, 0);
     uLimited = min(max(u, -limit), limit);
@@ -70,7 +84,7 @@ else
             state.code = 1;
         elseif state.fastSteps*Ts > io.tripSpeedTime
             state.code = 2;
-        elseif failedReads > state.failedReads
+        elseif state.missedInARow >= io.tripReadsInARow || sum(state.missed) > io.tripReadsPerSecond
             state.code = 3;
         elseif state.pinnedSteps*Ts > io.tripPinnedTime
             state.code = 4;
