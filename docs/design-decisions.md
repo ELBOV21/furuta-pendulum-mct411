@@ -135,6 +135,7 @@ The course spec names the metrics but gives no values, so we set them from the a
 |---|---|---|
 | One controller model | `FurutaController.slx` | same velocity estimate, voltage limit and supervisor for every law; only the law changes. Simulation and rig run the same model |
 | Velocity estimate | filtered difference of the angles, low-pass 30 Hz | the system is observable from the angles, so speeds can be computed. 15 Hz until the step time was measured (FP-107); 30 Hz halves the velocity error and adds 7° of phase margin |
+| State observer (optional, FP-108) | Kalman on the 5 ms upright model: 0.5 V, 0.02 rad/s, 0.5° arm play, 1 step ahead | on the plant with 4° of play it holds with 1.9 to 2.0 V rms instead of 6.6 to 6.9, never at the limit, pendulum 2.1 to 2.2° rms instead of 2.8°; the limit cycle stays, slower (about 6 Hz). The arm swings further when the pendulum zero is off (39 to 50° instead of 32 to 41°). Simulation only so far. Only the balance laws use it; trips, supervisor and logs keep the measured estimate |
 | Discrete design | place / lqrd on the 5 ms discrete model | the sampling delay is in the design from the start |
 | Friction compensation (design) | uc · tanh(v / 0.2 V), uc = 1.8 V | the arm needs about 1.9 V to break free; without it every law sticks and hunts in a limit cycle. Added in the direction the feedback already pushes |
 | Friction compensation (rig) | uc = 0 | with the gear play the compensation rattled the gears; the integral (ArmTrim) handles the offset instead |
@@ -372,7 +373,7 @@ u = uLaw + Ki0·∫(θ0 − θ0,ref) dt, Ki0 = 0.3 V/(rad·s), clamp ±3 V, held
 32. **Why design in discrete time?** The sampling delay eats phase margin; designing on Ad, Bd includes it.
 33. **What is the delay margin, and why report it?** The extra delay the loop tolerates before going unstable. The rig has delays (filter, sample, gear play), so it is the most relevant margin: PID 28 ms, PP 44, LQR 43.
 34. **Why friction compensation?** The arm needs ~1.9 V to break free; without it every law hunts in a limit cycle.
-35. **How do you get the velocities without sensors?** Filtered differences of the angles at 30 Hz; possible because the system is observable. An observer is a future option.
+35. **How do you get the velocities without sensors?** Filtered differences of the angles at 30 Hz; possible because the system is observable. A Kalman observer is designed (FP-108) and can be built in with `rigBuild(Observer=true)`.
 36. **Why anti-windup?** So the integral doesn't charge up while the pendulum is down or the voltage saturates: clamp ±3 V, reset when \|θ1\| > 30°.
 
 ### Results

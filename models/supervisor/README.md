@@ -6,6 +6,7 @@ The top controller model `FurutaController.slx` that both harnesses reference, i
 |---|---|
 | `FurutaController.slx` | The controller as one discrete model at `P.Ts`. In: `sensors` (SensorBus), `commands` (CommandBus). Out: `u` (V) to the motor driver, `status` (StatusBus). Inside, left to right: StateEstimate, Supervisor, BalanceLaws and SwingUp (referenced law models), SafetyGate |
 | `velocityStep.m` | One step of the velocity estimate, called by StateEstimate: the filtered difference over the measured interval `dt` (FP-107) |
+| `observerStep.m`, `observerState.m` | The optional state observer, called by StateEstimate for the balance laws only (FP-108); off unless `E.enabled` (`params/observerGains.m`, `rigBuild(Observer=true)`) |
 | `ControlMode.m` | The mode enumeration: `Idle` (0), `SwingUp` (1), `Stabilize` (2), `SafeStop` (3). The values are fixed: logs and the hardware store them |
 | `createControllerInterface.m` | Builds `FurutaInterface.sldd`. Change a bus here, run it, and commit both files |
 | `FurutaInterface.sldd` | Data dictionary with the three buses. Generated: do not edit by hand |
@@ -14,7 +15,7 @@ The top controller model `FurutaController.slx` that both harnesses reference, i
 
 | Bus | Direction | Elements |
 |---|---|---|
-| `SensorBus` | harness → controller | `theta0` (rad, not wrapped), `theta1` (rad, wrapped to (−π, π]), `dt` (s, time since the previous sample: measured on the rig, `P.Ts` in simulation) |
+| `SensorBus` | harness → controller | `theta0` (rad, not wrapped), `theta1` (rad, wrapped to (−π, π]), `dt` (s, time since the previous sample: measured on the rig, `P.Ts` in simulation), `uMotor` (V, on the motor since the previous sample, after every limit) |
 | `CommandBus` | operator → controller | `enable`, `swingUp`, `law` (ControlLaw), `theta0Ref` (rad) |
 | `StatusBus` | controller → logs, dashboard | `mode` (ControlMode), `xHat` (4×1), `uRequest` (V), `saturated`, `gateOpen` |
 

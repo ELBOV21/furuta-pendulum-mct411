@@ -77,6 +77,7 @@ s = b("Sensors");
 add_block("simulink/Ports & Subsystems/Subsystem", s, Position=[60 90 240 210], BackgroundColor=ioColour);
 delete_line(s, "In1/1", "Out1/1");
 delete_block(s + "/In1");
+add_block("simulink/Sources/In1", s + "/uMotorPrevious", Position=[540 218 570 232]);   % for the observer (FP-108)
 set_param(s + "/Out1", Name="sensors", Position=[760 93 790 107]);
 add_block("simulink/Sinks/Out1", s + "/failedReads", Position=[760 193 790 207]);
 add_block("simulink/Sinks/Out1", s + "/peakGapUs", Position=[760 243 790 257]);
@@ -148,7 +149,7 @@ fcn(s + "/ToRadians", [380 60 560 140], [
     "end"], "P");
 add_block("simulink/Math Operations/Gain", s + "/ToSeconds", Gain="1e-6", OutDataTypeStr="double", ...
     Position=[540 165 590 195]);   % the measured step gap, so the estimate divides by the real interval (FP-107)
-add_block("simulink/Signal Routing/Bus Creator", s + "/Pack", Position=[640 60 645 180], Inputs="3", ...
+add_block("simulink/Signal Routing/Bus Creator", s + "/Pack", Position=[640 60 645 220], Inputs="4", ...
     OutDataTypeStr="Bus: SensorBus", NonVirtualBus="on");
 add_line(s, "Drivers/1", "ToRadians/1", autorouting="smart");
 add_line(s, "Drivers/2", "ToRadians/2", autorouting="smart");
@@ -162,6 +163,7 @@ set_param(add_line(s, "Drivers/5", "overruns/1", autorouting="smart"), Name="ove
 set_param(add_line(s, "Drivers/6", "gapUs/1", autorouting="smart"), Name="gapUs");
 add_line(s, "Drivers/6", "ToSeconds/1", autorouting="smart");
 set_param(add_line(s, "ToSeconds/1", "Pack/3", autorouting="smart"), Name="dt");
+set_param(add_line(s, "uMotorPrevious/1", "Pack/4", autorouting="smart"), Name="uMotor");
 
 %% Link In: the commands from the PC, with the heartbeat rule (FP-80)
 c = b("Link In");
@@ -330,6 +332,11 @@ set_param(add_line(model, "Sensors/1", "Controller/1", autorouting="smart"), Nam
 set_param(add_line(model, "Link In/1", "Controller/2", autorouting="smart"), Name="commands");
 set_param(add_line(model, "Controller/1", "Actuator/1", autorouting="smart"), Name="u");
 set_param(add_line(model, "Controller/2", "Actuator/2", autorouting="smart"), Name="status");
+% the voltage the trip let through one step ago, for the observer (FP-108)
+add_block("simulink/Discrete/Unit Delay", b("uMotorPrevious"), Position=[120 222 150 248], ...
+    SampleTime="P.Ts", InitialCondition="0", ShowName="off");
+addFrom(model, "uMotor", "uMotorPrevious/1", [40 227 100 243]);
+add_line(model, "uMotorPrevious/1", "Sensors/1", autorouting="smart");
 addFrom(model, "failedReads", "Actuator/3", [680 149 740 165]);
 addFrom(model, "maxVoltage", "Actuator/4", [680 173 740 189]);
 addFrom(model, "motorEnable", "Actuator/5", [680 197 740 213]);
