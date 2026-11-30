@@ -31,6 +31,8 @@ buildtool
 | `hardware/` | Bill of materials, wiring, CAD |
 | `docs/` | Notation and conventions, report, contribution log |
 
+Where everything is and what to open for the discussion: [docs/repo-guide.md](docs/repo-guide.md).
+
 Notation, signs, units and naming: [docs/conventions.md](docs/conventions.md).
 
 ## Working rules
