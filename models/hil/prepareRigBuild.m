@@ -84,6 +84,12 @@ fprintf("Gains on the board (the law is chosen in the rig console):\n");
 fprintf("  PID: Kp1 %.4g, Kd1 %.4g | Kp0 %.4g, Ki0 %.4g, Kd0 %.4g | uc %.3g V\n", G.Kp1, G.Kd1, G.Kp0, G.Ki0, G.Kd0, G.uc);
 fprintf("  LQR: K %s, uc %.3g V\n", mat2str(L.K, 4), L.uc);
 fprintf("  Pole placement: K %s, uc %.3g V\n", mat2str(K.K, 4), K.uc);
+E = observerGains();
+if E.enabled
+    fprintf("  Velocities of the balance laws: OBSERVER, %d step(s) ahead\n", E.n);
+else
+    fprintf("  Velocities of the balance laws: filtered differences\n");
+end
 S = swingUpGains();
 R = controlRequirements();
 H = rigHardware();

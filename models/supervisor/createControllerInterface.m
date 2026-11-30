@@ -11,6 +11,8 @@ function createControllerInterface()
 %     dt           s     time since the previous sample: measured on the rig,
 %                        whose steps are not exactly P.Ts apart (FP-107); P.Ts
 %                        in simulation
+%     uMotor       V     voltage on the motor since the previous sample, after
+%                        every limit and trip (for the observer, FP-108)
 %   CommandBus  harness or dashboard -> controller: what the operator wants
 %     enable       -     operator permission; false turns the motor off
 %     swingUp      -     allow the swing-up; false only catches near upright
@@ -33,10 +35,11 @@ end
 dictionary = Simulink.data.dictionary.create(file);
 section = getSection(dictionary, "Design Data");
 
-addEntry(section, "SensorBus", makeBus("Measured angles, harness to controller", { ...
+addEntry(section, "SensorBus", makeBus("Measured angles and motor voltage, harness to controller", { ...
     "theta0",   "double", 1, "rad", "Arm angle, not wrapped"
     "theta1",   "double", 1, "rad", "Pendulum angle, zero upright, wrapped to (-pi, pi]"
-    "dt",       "double", 1, "s",   "Time since the previous sample: measured on the rig, P.Ts in simulation"}));
+    "dt",       "double", 1, "s",   "Time since the previous sample: measured on the rig, P.Ts in simulation"
+    "uMotor",   "double", 1, "V",   "Voltage on the motor since the previous sample, after every limit"}));
 addEntry(section, "CommandBus", makeBus("Operator commands to the controller", { ...
     "enable",    "boolean",          1, "", "Operator permission; false turns the motor off"
     "swingUp",   "boolean",          1, "", "Allow the swing-up; false only catches near upright"

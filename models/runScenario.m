@@ -33,6 +33,8 @@ function out = runScenario(scenario, opts)
 %     ControllerP   parameter struct for FurutaController only (default: its
 %                   own furutaParams()), for example another velocity filter
 %                   cutoff (FP-72)
+%     Observer      struct of the state observer (params/observerGains.m, or
+%                   observerDesignGains), with enabled = 1 to use it (FP-108)
 %     SwingUpGains  struct of swing-up knobs (params/swingUpGains.m), set as
 %                   G in SwingUpController and FurutaController (the Recover
 %                   knobs) for this run only (FP-64, FP-66)
@@ -71,6 +73,7 @@ arguments
     opts.PlantP struct = struct([])
     opts.CaptureRegion double = []
     opts.ControllerP struct = struct([])
+    opts.Observer struct = struct([])
     opts.Theta1Offset (1,1) double = 0
     opts.SwingUpGains struct = struct([])
     opts.Requirements struct = struct([])
@@ -111,6 +114,9 @@ if ~isempty(opts.SwingUpGains)
 end
 if ~isempty(opts.ControllerP)
     in = setVariable(in, "P", opts.ControllerP, Workspace="FurutaController");
+end
+if ~isempty(opts.Observer)
+    in = setVariable(in, "E", opts.Observer, Workspace="FurutaController");
 end
 if ~isempty(opts.CaptureRegion) || ~isempty(opts.Requirements)
     R = controlRequirements();
