@@ -12,8 +12,9 @@ classdef FurutaTwin < handle
     %   P.L0, the pendulum P.Lp long with its end disc. Only two transform
     %   matrices change per update, so it redraws well above 20 frames a second.
     %
-    %   FurutaTwin(ax, Ghost=true) draws a translucent second rig, for a
-    %   model-driven prediction next to the measured one (FP-83).
+    %   FurutaTwin(ax, Ghost=true) draws a second rig as cyan lines (arm,
+    %   pendulum, tip) into the same axes, for the model's prediction next to
+    %   the measured rig (FP-83, TwinGhost).
     %   twin.tipPosition() gives the pendulum tip in metres (x, y, z), for tests.
     %   FurutaTwin.play(run) replays a saved run (loadHardwareRun or runScenario).
 
@@ -31,7 +32,7 @@ classdef FurutaTwin < handle
 
     properties (Constant)
         Colours = struct(base=[0.35 0.35 0.38], motor=[0.15 0.15 0.18], arm=[0.85 0.33 0.10], ...
-            hub=[0.25 0.25 0.25], rod=[0.00 0.45 0.74], disc=[0.85 0.70 0.20])
+            hub=[0.25 0.25 0.25], rod=[0.00 0.45 0.74], disc=[0.85 0.70 0.20], ghost=[0.10 0.75 0.75])
     end
 
     methods
@@ -48,9 +49,7 @@ classdef FurutaTwin < handle
             twin.Axes = ax;
             P = twin.P;
             alpha = 1;
-            if opts.Ghost
-                alpha = 0.25;
-            else
+            if ~opts.Ghost
                 setUpAxes(ax, P);
             end
             hold(ax, "on");
@@ -64,15 +63,24 @@ classdef FurutaTwin < handle
                 drawCylinder(ax, [0 0 floor_], 0.008, -0.072 - floor_, c.base, 1);
                 drawCylinder(ax, [0 0 -0.072], 0.018, 0.060, c.motor, 1);
             end
-            % arm: turns about z by theta0; along +x, its box from behind the axis to past it
             twin.ArmTransform = hgtransform(ax);
-            box = P.armBox;
-            drawBox(twin.ArmTransform, [P.armBoxOffset 0 0], box, c.arm, alpha, eye(3));
-            % pendulum: at the joint (x = L0) turns about the arm's axis (x) by theta1
             twin.PendulumTransform = hgtransform(twin.ArmTransform);
-            drawCylinder(twin.PendulumTransform, [-0.008 0 0], 0.009, 0.016, c.hub, alpha, [1 0 0]);   % on the joint axis
-            drawBox(twin.PendulumTransform, [0 0 P.Lp/2], [0.006 0.006 P.Lp], c.rod, alpha, eye(3));
-            drawCylinder(twin.PendulumTransform, [-0.003 0 P.Lp], 0.014, 0.006, c.disc, alpha, [1 0 0]);   % end disc
+            if opts.Ghost
+                % the ghost as lines: arm and pendulum centre lines and the tip. Not see-through
+                % solids: blending them took 45 % of a core at 10 frames a second (2026-11-28)
+                box = P.armBox;
+                line(twin.ArmTransform, P.armBoxOffset + box(1)/2*[-1 1], [0 0], [0 0], Color=c.ghost, LineWidth=3);
+                line(twin.PendulumTransform, [0 0], [0 0], [0 P.Lp], Color=c.ghost, LineWidth=3);
+                line(twin.PendulumTransform, 0, 0, P.Lp, Marker="o", MarkerSize=9, Color=c.ghost, ...
+                    MarkerFaceColor=c.ghost);
+            else
+                % arm: turns about z by theta0; along +x, its box from behind the axis to past it
+                drawBox(twin.ArmTransform, [P.armBoxOffset 0 0], P.armBox, c.arm, alpha, eye(3));
+                % pendulum: at the joint (x = L0) turns about the arm's axis (x) by theta1
+                drawCylinder(twin.PendulumTransform, [-0.008 0 0], 0.009, 0.016, c.hub, alpha, [1 0 0]);   % on the joint axis
+                drawBox(twin.PendulumTransform, [0 0 P.Lp/2], [0.006 0.006 P.Lp], c.rod, alpha, eye(3));
+                drawCylinder(twin.PendulumTransform, [-0.003 0 P.Lp], 0.014, 0.006, c.disc, alpha, [1 0 0]);   % end disc
+            end
             twin.update(0, pi);
         end
 
@@ -84,6 +92,11 @@ classdef FurutaTwin < handle
             % a positive theta1 leans the tip toward +y of the arm (the way the arm tip moves for
             % positive theta0'): a rotation about +x by -theta1 takes z up to +y for theta1 > 0
             twin.PendulumTransform.Matrix = makehgtform("translate", [twin.P.L0 0 0], "xrotate", -theta1);
+        end
+
+        function setVisible(twin, on)
+            % show or hide the moving parts (a ghost switched off)
+            twin.ArmTransform.Visible = matlab.lang.OnOffSwitchState(on);
         end
 
         function p = tipPosition(twin)
@@ -132,8 +145,8 @@ ax.Color = [0.97 0.97 0.98];
 ax.GridColor = [0.6 0.6 0.6];
 ax.Title.Color = [0.15 0.15 0.15];
 xlabel(ax, "x (m)"); ylabel(ax, "y (m)"); zlabel(ax, "z (m)");
-light(ax, Position=[0.5 -0.5 1]);
-lighting(ax, "gouraud");
+% no light: with lighting, the 3D redraws next to the console's plots held MATLAB up to
+% 0.9 s and the heartbeat with it (2026-11-28). Darker edges and end caps give the shape.
 end
 
 function z = baseHeight(P)
@@ -146,8 +159,8 @@ function drawBox(parent, centre, size, colour, alpha, R)
 [X, Y, Z] = ndgrid([-1 1]/2, [-1 1]/2, [-1 1]/2);
 V = [X(:)*size(1), Y(:)*size(2), Z(:)*size(3)]*R' + centre;
 F = [1 2 4 3; 5 6 8 7; 1 2 6 5; 3 4 8 7; 1 3 7 5; 2 4 8 6];
-patch(Parent=parent, Vertices=V, Faces=F, FaceColor=colour, EdgeColor="none", FaceAlpha=alpha, ...
-    FaceLighting="gouraud", SpecularStrength=0.1, AmbientStrength=0.5);
+patch(Parent=parent, Vertices=V, Faces=F, FaceColor=colour, EdgeColor=0.55*colour, FaceAlpha=alpha, ...
+    FaceLighting="none");
 end
 
 function drawCylinder(parent, base, radius, height, colour, alpha, axisDirection)
@@ -155,7 +168,7 @@ function drawCylinder(parent, base, radius, height, colour, alpha, axisDirection
 if nargin < 7
     axisDirection = [0 0 1];
 end
-[x, y, z] = cylinder(radius, 32);
+[x, y, z] = cylinder(radius, 24);
 z = z*height;
 switch find(axisDirection)
     case 2      % along y: swap y and z
@@ -164,7 +177,7 @@ switch find(axisDirection)
         [x, z] = deal(z, x);
 end
 surface(parent, x + base(1), y + base(2), z + base(3), FaceColor=colour, EdgeColor="none", ...
-    FaceAlpha=alpha, FaceLighting="gouraud", SpecularStrength=0.1, AmbientStrength=0.5);
+    FaceAlpha=alpha, FaceLighting="none");
 th = linspace(0, 2*pi, 33);
 ring = [radius*cos(th); radius*sin(th); zeros(1, 33)];
 for capAt = [0 height]
@@ -174,6 +187,6 @@ for capAt = [0 height]
         otherwise, pts = [ring(1, :); ring(2, :); ring(3, :) + capAt];
     end
     patch(Parent=parent, XData=pts(1, :) + base(1), YData=pts(2, :) + base(2), ZData=pts(3, :) + base(3), ...
-        FaceColor=colour, EdgeColor="none", FaceAlpha=alpha);
+        FaceColor=0.7*colour, EdgeColor="none", FaceAlpha=alpha, FaceLighting="none");
 end
 end

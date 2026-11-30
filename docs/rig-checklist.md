@@ -46,7 +46,8 @@ There is **no hardware emergency stop** (team decision, FP-60): the **12 V switc
 | Trip 4 | voltage pinned at MAX VOLTAGE for 0.5 s | as trip 1; often a pendulum held by hand |
 | Mode SafeStop | arm past 150° | latched: ENABLE off, bring the arm back by hand, ENABLE on |
 | Mode Recover | the arm was heading past 100° | nothing: it brakes, comes back to the middle, swings up again |
-| "The link was lost…" | no command reached the board for 0.5 s; it switched MOTOR, ENABLE and SWING-UP off | check the USB cable; switch them on again in the console |
+| "The link was lost…" | no command reached the board for 0.5 s; it switched MOTOR, ENABLE and SWING-UP off. The bridge covers a MATLAB stall of up to 1 s, so this means the cable or the bridge, or MATLAB held up for over 1 s | check the USB cable; look at the stalls line under the twin; set VIEW to Off; switch them on again in the console |
+| Stalls line orange | MATLAB was held up for over 0.7 s, close to the bridge's 1 s | set VIEW to Off (the 3D view is the heaviest drawing) |
 | NO DATA | the console hears nothing | board not built or loaded, wrong port, cable out. The board stays off by itself |
 
 - **Never force-close MATLAB while the console is connected.** Windows can leave the port stuck until the USB cable is unplugged. Use DISCONNECT or close the window.
