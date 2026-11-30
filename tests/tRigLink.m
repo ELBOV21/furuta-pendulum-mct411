@@ -18,6 +18,30 @@ classdef tRigLink < matlab.unittest.TestCase
 
     %% Frames and parsers
     methods (Test)
+        function recordsMissedReadsAndTheLinkAtEachStep(testCase)
+            % a recorded run says when a read was missed and when the link was lost, not only how many (FP-74)
+            c = RigLink.Columns;
+            rows = zeros(6, numel(c));
+            rows(:, c == "step") = (101:106)';
+            rows(:, c == "law") = 3;
+            rows(:, c == "failedReads") = [4 4 5 6 6 6]';
+            rows(:, c == "flags") = [13 13 13 12 2 1]';      % link, latched, MOTOR and ENABLE: bits 1, 2, 4, 8
+            run = RigLink.toRun(rows);
+            testCase.verifyEqual(run.missedReads, [4 4 5 6 6 6]');
+            testCase.verifyEqual(run.failedReads, 6);
+            testCase.verifyEqual(run.linkOk, logical([1 1 1 0 0 1]'));
+            testCase.verifyEqual(run.linkLatched, logical([0 0 0 0 1 0]'));
+            testCase.verifyEqual(run.motorOn, logical([1 1 1 1 0 0]'));
+            testCase.verifyEqual(run.enableOn, logical([1 1 1 1 0 0]'));
+            folder = string(testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder);
+            run.gitCommit = "test";
+            run.gitDirty = false;
+            file = saveHardwareRun("steplog", "", Run=run, Folder=folder);
+            out = loadHardwareRun(file, Window=[0.005 1]);
+            testCase.verifyEqual(out.hardware.missedReads, [4 5 6 6 6]');
+            testCase.verifyEqual(out.hardware.linkOk, logical([1 1 0 0 1]'));
+        end
+
         function crcCheckValue(testCase)
             testCase.verifyEqual(rigCrc16(uint8('123456789')), uint16(hex2dec("29B1")));
         end

@@ -260,6 +260,11 @@ classdef RigLink < handle
             failed = col("failedReads");
             late = col("overruns");
             run.failedReads = failed(end);
+            run.missedReads = failed;                       % the board's missed-read count at each step (FP-74)
+            run.linkOk = bitand(flags, 1) ~= 0;             % the board heard a command in the last 0.5 s
+            run.linkLatched = bitand(flags, 2) ~= 0;        % switched off on a lost link, until MOTOR and ENABLE are off
+            run.motorOn = bitand(flags, 4) ~= 0;            % the MOTOR and ENABLE switches the board applied
+            run.enableOn = bitand(flags, 8) ~= 0;
             gaps = run.gapUs(min(3, end):end);
             run.peakGapUs = max([gaps; 0]);
             run.overruns = late(end);

@@ -20,6 +20,8 @@ function file = saveHardwareRun(test, note, opts)
 %     mode, saturated, gateOpen   supervisor mode (ControlMode values), voltage limit hit, gate
 %     gapUs                  measured time since the previous step (us)
 %     failedReads, peakGapUs, overruns   health counters at the end of the run
+%     missedReads, linkOk, linkLatched, motorOn, enableOn   at each step: the missed-read count,
+%                            the link state and the switches the board applied (console runs since FP-74)
 %     law, controlLaw        the file-name law ("none" if Idle) and Commands/Law
 %     gains, params          the law's gains and furutaParams() when saved
 %     note, source, gitCommit, gitDirty, recorded
