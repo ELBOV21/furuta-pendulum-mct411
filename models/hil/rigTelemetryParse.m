@@ -4,7 +4,7 @@ function [frames, rest, badFrames] = rigTelemetryParse(bytes)
 %   complete frame with a good CRC in the uint8 vector bytes. frames has one
 %   row per frame, columns as RigLink.TelemetryColumns (seq, step, theta0, theta1,
 %   xHat1..4, uRequest, u, uMotor, mode, trip, flags, law, gapUs,
-%   failedReads, overruns, cmdSeq), as double. rest is the tail that may
+%   failedReads, overruns, cmdSeq, readRetries), as double. rest is the tail that may
 %   start a frame (prepend it to the next bytes). badFrames counts complete
 %   frames that failed the CRC or had another type; decoding resyncs on the
 %   next sync bytes.
@@ -15,7 +15,7 @@ b = uint8(bytes(:)');
 n = numel(b);
 L = F.telemetryBytes;
 if n < 2
-    frames = zeros(0, 19);
+    frames = zeros(0, 20);
     rest = keepTail(b, 1);
     badFrames = 0;
     return
@@ -66,11 +66,11 @@ end
 
 function frames = decode(b, starts)
 m = numel(starts);
-frames = zeros(m, 19);
+frames = zeros(m, 20);
 if m == 0
     return
 end
-P = double(b(starts' + (3:55)));                 % payload, one row per frame
+P = double(b(starts' + (3:57)));                 % payload, one row per frame
 u16 = @(c) P(:, c) + 256*P(:, c + 1);
 frames(:, 1) = u16(1);                                         % seq
 frames(:, 2) = P(:, 3) + 256*P(:, 4) + 65536*P(:, 5) + 16777216*P(:, 6);   % step
@@ -80,5 +80,6 @@ frames(:, 12:15) = P(:, 43:46);                                 % mode trip flag
 frames(:, 16) = u16(47);                                        % gapUs
 frames(:, 17) = u16(49);                                        % failedReads
 frames(:, 18) = u16(51);                                        % overruns
-frames(:, 19) = P(:, 53);                                       % cmdSeq
+frames(:, 20) = u16(53);                                        % readRetries
+frames(:, 19) = P(:, 55);                                       % cmdSeq
 end

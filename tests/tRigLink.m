@@ -18,6 +18,30 @@ classdef tRigLink < matlab.unittest.TestCase
 
     %% Frames and parsers
     methods (Test)
+        function recordsMissedReadsAndTheLinkAtEachStep(testCase)
+            % a recorded run says when a read was missed and when the link was lost, not only how many (FP-74)
+            c = RigLink.Columns;
+            rows = zeros(6, numel(c));
+            rows(:, c == "step") = (101:106)';
+            rows(:, c == "law") = 3;
+            rows(:, c == "failedReads") = [4 4 5 6 6 6]';
+            rows(:, c == "flags") = [13 13 13 12 2 1]';      % link, latched, MOTOR and ENABLE: bits 1, 2, 4, 8
+            run = RigLink.toRun(rows);
+            testCase.verifyEqual(run.missedReads, [4 4 5 6 6 6]');
+            testCase.verifyEqual(run.failedReads, 6);
+            testCase.verifyEqual(run.linkOk, logical([1 1 1 0 0 1]'));
+            testCase.verifyEqual(run.linkLatched, logical([0 0 0 0 1 0]'));
+            testCase.verifyEqual(run.motorOn, logical([1 1 1 1 0 0]'));
+            testCase.verifyEqual(run.enableOn, logical([1 1 1 1 0 0]'));
+            folder = string(testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder);
+            run.gitCommit = "test";
+            run.gitDirty = false;
+            file = saveHardwareRun("steplog", "", Run=run, Folder=folder);
+            out = loadHardwareRun(file, Window=[0.005 1]);
+            testCase.verifyEqual(out.hardware.missedReads, [4 5 6 6 6]');
+            testCase.verifyEqual(out.hardware.linkOk, logical([1 1 0 0 1]'));
+        end
+
         function crcCheckValue(testCase)
             testCase.verifyEqual(rigCrc16(uint8('123456789')), uint16(hex2dec("29B1")));
         end
@@ -32,7 +56,7 @@ classdef tRigLink < matlab.unittest.TestCase
 
         function decodingIsFastEnough(testCase)
             % 2 s of telemetry (400 frames) must decode in well under 2 s, or the console starves MATLAB
-            f = rigTelemetryPack(1, 1, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0);
+            f = rigTelemetryPack(1, 1, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0 0], 0);
             stream = repmat(f, 1, 400);
             started = tic;
             frames = rigTelemetryParse(stream);
@@ -42,23 +66,23 @@ classdef tRigLink < matlab.unittest.TestCase
 
         function frameSizes(testCase)
             F = rigLinkFormat();
-            testCase.verifyNumElements(rigTelemetryPack(0, 0, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0), F.telemetryBytes);
+            testCase.verifyNumElements(rigTelemetryPack(0, 0, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0 0], 0), F.telemetryBytes);
             testCase.verifyNumElements(rigCommandPack(0, false, false, false, 3, 0, 0), F.commandBytes);
         end
 
         function telemetryRoundTrip(testCase)
-            f = rigTelemetryPack(65535, 123456, [0.25 -3.1], [0.25 -3.1 1.5 -7], [9.5 -10 4], [4 2 127 2], [6400 7 9000], 200);
+            f = rigTelemetryPack(65535, 123456, [0.25 -3.1], [0.25 -3.1 1.5 -7], [9.5 -10 4], [4 2 127 2], [6400 7 9000 321], 200);
             T = rigTelemetryParse(f);
             testCase.verifySize(T, [1 numel(RigLink.TelemetryColumns)]);
             col = @(names) T(arrayfun(@(n) find(RigLink.Columns == n), names));
-            testCase.verifyEqual(col(["seq" "step" "mode" "trip" "flags" "law" "gapUs" "failedReads" "overruns" "cmdSeq"]), ...
-                [65535 123456 4 2 127 2 6400 7 9000 200]);
+            testCase.verifyEqual(col(["seq" "step" "mode" "trip" "flags" "law" "gapUs" "failedReads" "overruns" "cmdSeq" "readRetries"]), ...
+                [65535 123456 4 2 127 2 6400 7 9000 200 321]);
             testCase.verifyEqual(col(["theta0" "theta1" "xHat1" "xHat2" "xHat3" "xHat4" "uRequest" "u" "uMotor"]), ...
                 double(single([0.25 -3.1 0.25 -3.1 1.5 -7 9.5 -10 4])));
         end
 
         function telemetryReaderResyncsAndKeepsPartialFrames(testCase)
-            f = @(k) rigTelemetryPack(k, k, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0], 0);
+            f = @(k) rigTelemetryPack(k, k, [0 0], zeros(1, 4), [0 0 0], [0 0 0 0], [0 0 0 0], 0);
             bad = f(2);
             bad(20) = bitxor(bad(20), uint8(1));          % one flipped bit
             stream = [uint8([7 165 165 90 1]), f(1), bad, f(3), f(4)];

@@ -42,7 +42,7 @@ There is **no hardware emergency stop** (team decision, FP-60): the **12 V switc
 |---|---|---|
 | Trip 1 | arm past 120° | it re-arms by itself once the arm is back and still for 1 s; push it back by hand if it stopped past 110° |
 | Trip 2 | arm faster than 10 rad/s for 0.15 s | as trip 1 |
-| Trip 3 | a sensor read failed | MOTOR off and on to clear it; check the MT6701 wiring if it repeats |
+| Trip 3 | the pendulum sensor missed 3 reads in a row (15 ms), or more than 5 in 1 s; fewer are ridden through with the last angle, and the console counts them | MOTOR off and on to clear it; check the MT6701 wiring if it repeats |
 | Trip 4 | voltage pinned at MAX VOLTAGE for 0.5 s | as trip 1; often a pendulum held by hand |
 | Mode SafeStop | arm past 150° | latched: ENABLE off, bring the arm back by hand, ENABLE on |
 | Mode Recover | the arm was heading past 100° | nothing: it brakes, comes back to the middle, swings up again |

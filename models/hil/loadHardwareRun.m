@@ -67,6 +67,11 @@ out.hardware = struct(gapUs=run.gapUs(keep), uMotor=run.uMotor(keep), trip=run.t
     theta0Ref=run.theta0Ref(keep), maxVoltage=run.maxVoltage(keep), failedReads=run.failedReads, peakGapUs=run.peakGapUs, ...
     overruns=run.overruns, law=string(run.law), note=string(run.note), gitCommit=string(run.gitCommit), ...
     gitDirty=run.gitDirty, recorded=run.recorded, params=run.params, file=string(file), window=opts.Window);
+for name = ["missedReads", "readRetries", "linkOk", "linkLatched", "motorOn", "enableOn"]   % console runs since FP-74
+    if isfield(run, name)
+        out.hardware.(name) = run.(name)(keep);
+    end
+end
 end
 
 function run = fillMissing(run)

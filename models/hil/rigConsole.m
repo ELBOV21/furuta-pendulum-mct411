@@ -322,8 +322,13 @@ setView();                                      % the twin as VIEW starts
         else
             setBadge(linkBadge, sprintf("LINK %d lost %d bad", h.lost, h.bad), C.warn);
         end
-        message = sprintf("frames %d", h.frames);
+        reads = col("failedReads");
+        newReads = mod(reads - rows(1, RigLink.Columns == "failedReads"), 65536);   % in the last 10 s
+        message = sprintf("frames %d   sensor reads: %d missed (%d in the last 10 s), %d repeated", h.frames, reads, newReads, col("readRetries"));
         colour = C.muted;
+        if newReads > 0
+            colour = C.warn;
+        end
         if replay
             message = "REPLAY of " + opts.Replay + " (the switches are sent nowhere). " + message;
         end
@@ -531,7 +536,7 @@ function text = tripMeaning(code)
 switch code
     case 1, text = "arm past 120" + char(176);
     case 2, text = "arm too fast";
-    case 3, text = "sensor read failed";
+    case 3, text = "missed sensor reads";
     case 4, text = "voltage pinned";
     otherwise, text = "code " + code;
 end

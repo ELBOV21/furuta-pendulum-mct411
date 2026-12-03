@@ -32,7 +32,7 @@ classdef RigLink < handle
 
     properties (SetAccess = private)
         Port string = ""
-        Frames double = zeros(0, 19)      % one row per frame: see Columns
+        Frames double = zeros(0, 22)      % one row per frame: see Columns
         Latest struct = struct([])         % the newest frame, fields as Columns
         FramesReceived (1,1) double = 0
         BadFrames (1,1) double = 0         % CRC failures or other types
@@ -46,7 +46,7 @@ classdef RigLink < handle
 
     properties (Constant)
         TelemetryColumns = ["seq", "step", "theta0", "theta1", "xHat1", "xHat2", "xHat3", "xHat4", ...
-            "uRequest", "u", "uMotor", "mode", "trip", "flags", "law", "gapUs", "failedReads", "overruns", "cmdSeq"]
+            "uRequest", "u", "uMotor", "mode", "trip", "flags", "law", "gapUs", "failedReads", "overruns", "cmdSeq", "readRetries"]
         % the telemetry, plus the arm target and MAX VOLTAGE the board was applying (those of
         % command cmdSeq, looked up on the PC: the board does not send them), for the protocol (FP-87)
         Columns = [RigLink.TelemetryColumns, "theta0RefDeg", "maxVoltage"]
@@ -260,6 +260,12 @@ classdef RigLink < handle
             failed = col("failedReads");
             late = col("overruns");
             run.failedReads = failed(end);
+            run.missedReads = failed;                       % the board's missed-read count at each step (FP-74)
+            run.readRetries = col("readRetries");           % reads made again in the same step, counted the same way
+            run.linkOk = bitand(flags, 1) ~= 0;             % the board heard a command in the last 0.5 s
+            run.linkLatched = bitand(flags, 2) ~= 0;        % switched off on a lost link, until MOTOR and ENABLE are off
+            run.motorOn = bitand(flags, 4) ~= 0;            % the MOTOR and ENABLE switches the board applied
+            run.enableOn = bitand(flags, 8) ~= 0;
             gaps = run.gapUs(min(3, end):end);
             run.peakGapUs = max([gaps; 0]);
             run.overruns = late(end);
