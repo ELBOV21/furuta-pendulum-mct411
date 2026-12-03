@@ -40,3 +40,6 @@ Screenshots and plots for the report, saved as the work is done. Name: `fpNN-wha
 | `fp81-rig-console.png` | The rig console (`rigConsole`) replaying a swing-up run: mode, trip and link badges, the time since CONNECT, and the last 10 s of the pendulum (capture band), the arm (target) and the motor voltage (50 ms average, MAX VOLTAGE limits) | FP-81 | `rigConsole(Replay=...)`, `exportapp` |
 
 Regenerate a figure after the numbers behind it change (for example a new value in `params/furutaParams.m`).
+| `fp92-ladder.png` | Pole placement holding: the pendulum spread and the voltage as the model gains friction, encoder counts, the driver, the zero error and the gear play, against the rig | FP-92 | `analysis/simVsExperiment.m` |
+| `fp92-hold.png` | 2 s of the pendulum while holding: rig, ideal model, with friction, with all effects and 4° of play (the 11 Hz chatter appears only with the play) | FP-92 | `analysis/simVsExperiment.m` |
+| `fp92-step.png` | Arm target step of 20°, pole placement: three rig runs against the model without play, with play and zero error, and with weak gear contact damping | FP-92 | `analysis/simVsExperiment.m` |
