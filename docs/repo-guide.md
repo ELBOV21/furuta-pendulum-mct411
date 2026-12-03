@@ -194,5 +194,5 @@ Say these before someone finds them.
 - **Trip 3 (missed sensor reads):** a retry was added on 2026-11-30, but no read failed in the run after it, so it is untested.
 - **5° releases and measured pushes** are not recorded on the rig.
 - **`fp91-comparison` is from 28 November,** before the observer.
-- **Out-of-date lines in other files:** `models/controllers/README.md` calls the swing-up a placeholder (it is finished); `README.md` says Arduino (the board is an ESP32, programmed through the Arduino support package); `app/README.md` mentions an `.mlapp` that does not exist; `models/hil/README.md` describes the link and trip 3 as they were before the bridge and the missed-read changes.
 - **`CONTRIBUTIONS.md`** has an empty team table.
+- **Older history sections** in `models/hil/README.md` describe Monitor & Tune and External mode, which the rig no longer uses. They are kept as history and say so.

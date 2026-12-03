@@ -6,7 +6,7 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 |---|---|
 | `FurutaHardware.slx` | The harness, run by the board on its own (FP-80). **Sensors** (encoder and MT6701 drivers, counts to radians) → **Controller** (`FurutaController`, model reference) → **Actuator** (safety trip, volts to PWM duty and DIR pin). **Link In** reads the PC's commands (MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target) with the heartbeat rule; **Link Out** sends one telemetry frame per step. No External mode |
 | `buildFurutaHardware.m` | Builds `FurutaHardware.slx` from `params/furutaParams.m` and `params/rigHardware.m`. Run it again after changing them. It also sets the controller models to the ESP32 board: every model in a model-reference hierarchy built for a target must use the same toolchain (in the simulation harness they still run on the PC) |
-| `safetyTrip.m` | The software trip in Actuator, between the controller and the driver: clamps the voltage to **MaxVoltage** and cuts it if the arm passes `tripArmLimit`, stays faster than `tripArmSpeed` for `tripSpeedTime`, a sensor read fails, or the voltage stays pinned at MaxVoltage longer than `tripPinnedTime` (`params/rigHardware.m`). The **trip** display gives the reason (1 to 4). It re-arms by itself after `rearmTime` with the arm back inside `rearmArmLimit`, slower than `rearmSpeed` and the controller asking for 0 V (pendulum fallen): lift the pendulum again for the next try, no MotorEnable toggle needed. If the arm stopped past the re-arm limit, push it back by hand. A sensor fault (3) stays until MotorEnable goes to 0, which always cuts the motor. Not the emergency stop of FP-58/FP-60 |
+| `safetyTrip.m` | The software trip in Actuator, between the controller and the driver: clamps the voltage to **MaxVoltage** and cuts it if the arm passes `tripArmLimit`, stays faster than `tripArmSpeed` for `tripSpeedTime`, the pendulum sensor misses 3 reads in a row or more than 5 in a second (fewer are ridden through with the last good angle, `pendulumReading.m`), or the voltage stays pinned at MaxVoltage longer than `tripPinnedTime` (`params/rigHardware.m`). The **trip** display gives the reason (1 to 4). It re-arms by itself after `rearmTime` with the arm back inside `rearmArmLimit`, slower than `rearmSpeed` and the controller asking for at most `rearmVoltage` (7 V): lift the pendulum again for the next try, no MotorEnable toggle needed. If the arm stopped past the re-arm limit, push it back by hand. A sensor fault (3) stays until MotorEnable goes to 0, which always cuts the motor. Not the emergency stop of FP-58/FP-60 |
 | `countsToAngles.m` | Encoder counts and the MT6701 raw angle to θ0 and θ1 (rad), with the pendulum zero taken from the hanging reading |
 | `voltsToPwm.m` | Motor voltage to the PWM duty byte and DIR pin, inverting the measured driver map; `motorEnable` = 0 forces 0 |
 | `saveHardwareRun.m` | Saves a run into `data/` as `YYYY-MM-DD_<law>_<test>_runN.mat`: one recorded by the rig console (`Run=`), or the latest Monitor & Tune run in the Data Inspector (older runs). The law is the one used most, or "none" if the controller stayed Idle; stores the angles, estimated state, voltages, mode, step gaps, health counters, gains, parameters, note and git commit (and whether there were uncommitted changes) |
@@ -15,16 +15,20 @@ The hardware harness: the same `FurutaController` as the simulation harness, run
 | `prepareRigBuild.m` | Gets MATLAB ready for a build and clears the compiled controller models, so changes in `params/` reach the board |
 | `rigSession.m` | Run by the model when it loads: build folder, current folder, COM port choice |
 | `rigConsole.m` | **The window to run the rig**: STOP, MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target, live plots, link health, RECORD |
-| `RigLink.m` | The PC end of the link: opens the port (.NET), sends the commands every 0.1 s (the heartbeat), decodes the telemetry, records runs |
+| `RigLink.m` | The PC end of the link: starts `rigBridge.ps1` and talks to it over TCP, sends the commands every 0.1 s (the heartbeat), decodes the telemetry, records runs (with the missed and repeated sensor reads at each step) |
+| `rigBridge.ps1` | Holds the serial port in its own process, so MATLAB cannot hang in the serial driver. While MATLAB is held up it repeats MATLAB's last command, for up to 1 s (FP-83) |
+| `rigBridgeHoldTest.m` | Checks on the board, with everything off, that the bridge holds the heartbeat through a MATLAB stall |
+| `pendulumReading.m` | Keeps the last good pendulum angle when a read fails or jumps impossibly (FP-74) |
+| `rigReplayTransport.m` | Plays a saved run through the console as if the board sent it (`rigConsole(Replay=...)`) |
 | `rigLinkFormat.m`, `rigCrc16.m`, `rigCrc16Rows.m` | The frame format and its CRC-16 (bit-by-bit on the board, table-driven and vectorised on the PC) |
 | `rigTelemetryPack.m`, `rigCommandParse.m`, `rigLinkWatchdog.m` | The board's side, in its Link blocks: pack a telemetry frame; decode command frames; the heartbeat rule |
 | `rigTelemetryParse.m`, `rigCommandPack.m` | The PC's side |
 | `rigAuto.m`, `rigAutoRun.m` | The hands-free tests of `docs/test-protocol.md` (catch, hold, arm target step, swing-ups), each saved as a run; `rigAutoRun` runs a list of them from a timer and logs to `tempdir/rigAuto.log`. Someone stays at the rig, hand near the 12 V switch |
 | `rigLinkProbe.ps1` | Checks the link without MATLAB (PowerShell): frames per second, lost and bad frames, step timing |
 | `hilSourceFolder.m` | Tells the code generator where the drivers are, wherever the repository is |
-| `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, and the step timer), `rig_link.c` (the serial link on UART0, sent in the background). Proven in the rig tests R1 to R4 and the link test of FP-80 |
+| `src/` | C drivers: `pcnt_encoder.c` (arm encoder through the ESP32 pulse counter), `mt6701_i2c.c` (MT6701 over I2C with a 2 ms limit per read, up to two retries in the same step, and the step timer), `rig_link.c` (the serial link on UART0, sent in the background). Proven in the rig tests R1 to R4 and the link test of FP-80 |
 
-Tests: `tests/tHardwareIO.m` (the conversions), `tests/tRigLink.m` (frames, parsers, the heartbeat rule, the PC session against a simulated board).
+Tests: `tests/tHardwareIO.m` (the conversions), `tests/tRigLink.m` (frames, parsers, the heartbeat rule, the PC session against a simulated board), `tests/tSafetyTrip.m` (every trip, including the missed reads).
 
 ## Running it (FP-80: no Monitor & Tune)
 
@@ -34,7 +38,7 @@ Tests: `tests/tHardwareIO.m` (the conversions), `tests/tRigLink.m` (frames, pars
 4. **12 V on.** Choose the law and MAX VOLTAGE, then MOTOR on, ENABLE on (and SWING-UP for a swing-up). **STOP** switches all three off at once. Keep a hand on the 12 V switch: it is still the emergency stop.
 5. **RECORD** to start a run; press it again to save it into `data/`. Later: `out = loadHardwareRun("<file name>")`, `checkRequirements(out)`, `swingUpAttempts(out)`.
 
-**The heartbeat:** the console sends a command every 0.1 s. If the board hears nothing for 0.5 s (cable out, MATLAB frozen or closed) it switches MOTOR, ENABLE and SWING-UP off by itself and keeps them off until it receives them off; the console then switches its own controls off and says so. Never kill MATLAB while the link is open: Windows can leave the port stuck until the cable is unplugged.
+**The heartbeat:** the console sends a command every 0.1 s. If MATLAB is held up, the bridge repeats its last command for up to 1 s. If the board hears nothing for 0.5 s (cable out, bridge gone, or MATLAB frozen or closed for over 1 s) it switches MOTOR, ENABLE and SWING-UP off by itself and keeps them off until it receives them off; the console then switches its own controls off and says so. Never kill MATLAB while the link is open: Windows can leave the port stuck until the cable is unplugged.
 
 **The link (2026-11-27):** 117971 frames in 590 s, none lost or bad, every step within 5.02 ms (External mode alternated 3.6 / 6.4 ms). MATLAB with the console open: about a quarter of one core.
 
