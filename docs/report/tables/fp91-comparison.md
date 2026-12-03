@@ -8,13 +8,13 @@ Mean, with the range (smallest to largest) over the runs; n runs or events. Writ
 |---|---|---|---|---|---|---|---|
 | Pid | rig | 1 | 2.9 | 8 | 22 | 7.3 | 29 % |
 | Pid | sim design | 1 | 0.15 | 0.37 | 5.2 | 1.4 | 0 % |
-| Pid | sim rig | 1 | 2.1 | 4.1 | 6.2 | 6.6 | 57 % |
+| Pid | sim rig | 1 | 2.1 | 4.1 | 6.2 | 6.6 | 20 % |
 | PolePlacement | rig | 2 | 2.9 (2.7 to 3.1) | 9.5 (9.2 to 9.8) | 37 (35 to 40) | 7.3 (7.3 to 7.3) | 32 % (31 % to 32 %) |
 | PolePlacement | sim design | 1 | 0.14 | 0.48 | 5 | 1.5 | 0 % |
-| PolePlacement | sim rig | 1 | 2.1 | 4.1 | 6.5 | 6.6 | 57 % |
+| PolePlacement | sim rig | 1 | 2.1 | 4.1 | 6.5 | 6.6 | 20 % |
 | Lqr | rig | 1 | 2.9 | 8.3 | 67 | 7.6 | 36 % |
 | Lqr | sim design | 1 | 0.042 | 0.44 | 7.8 | 1.4 | 0 % |
-| Lqr | sim rig | 1 | 2.1 | 4 | 6.7 | 6.9 | 59 % |
+| Lqr | sim rig | 1 | 2.1 | 4 | 6.7 | 6.9 | 23 % |
 
 ## step
 

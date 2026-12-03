@@ -26,13 +26,13 @@ Pole placement, 30 s of holding after a 2° start. Each row adds one effect to t
 
 | Model | Pendulum spread (std) | Voltage (rms) | Time at 10 V | Chatter | Arm range |
 |---|---|---|---|---|---|
-| **Rig, 28 Nov (2 runs)** | **2.9°** | **7.3 V** | **30 %** | **11.3 Hz** | **−26° to 40°** |
+| **Rig, 28 Nov (2 runs)** | **2.9°** | **7.3 V** | **31 %** | **11.3 Hz** | **−26° to 40°** |
 | A ideal | 0.25° | 0.24 V | 0 % | none | ±2° |
 | B + arm stick-slip friction | 0.77° | 0.95 V | 0 % | none | ±18° |
 | C + encoder counts | 0.81° | 1.0 V | 0 % | none | −20° to 18° |
 | D + driver (supply limit, 0.12 V loss) | 0.85° | 1.2 V | 0 % | none | ±22° |
 | E + pendulum zero error (−0.66°) | 0.86° | 1.2 V | 0 % | none | −21° to 28° |
-| **F + gear play 4°** | **2.1°** | **6.6 V** | **19 %** | **11.7 Hz** | **−6° to 10°** |
+| **F + gear play 4°** | **2.1°** | **6.6 V** | **20 %** | **11.7 Hz** | **−6° to 10°** |
 
 ![Ladder](report/figures/fp92-ladder.png)
 
@@ -44,7 +44,7 @@ Pole placement, 30 s of holding after a 2° start. Each row adds one effect to t
 |---|---|---|---|---|
 | 0° | 0.86° | 1.2 V | 0 % | none |
 | 2° | 1.0° | 3.6 V | 0 % | 11.7 Hz |
-| 3° | 1.6° | 5.5 V | 0.3 % | 11.7 Hz |
+| 3° | 1.6° | 5.5 V | 1 % | 11.7 Hz |
 | 4° | 2.1° | 6.6 V | 19 % | 11.7 Hz |
 | **5°** | **2.5°** | **7.3 V** | **33 %** | **11.1 Hz** |
 | 6° | 3.5° | 7.3 V | 34 % | 10.4 Hz |
@@ -73,7 +73,7 @@ Pole placement, 30 s of holding after a 2° start. Each row adds one effect to t
 |---|---|---|
 | Pendulum chatters at 2.9° instead of 0.25° | **Gear play.** The arm encoder is on the motor, so the controller acts on the motor angle while the arm lags inside the play. That delay makes a limit cycle | Ladder row F; the play sweep |
 | Chatter at 10.5–11.3 Hz | Gear play: the model with 4–5° gives 11.1–11.7 Hz | Play sweep; `fp92-hold.png` |
-| Voltage 7.3 V rms and 30 % of the time at the 10 V limit, instead of 0.24 V | Gear play: the controller chases the limit cycle | Ladder; 5° gives 7.3 V and 33 % |
+| Voltage 7.3 V rms and 29–36 % of the time at the 10 V limit, instead of 0.24 V | Gear play: the controller chases the limit cycle | Ladder; 5° gives 7.3 V and 33 % |
 | A slow arm limit cycle of ±18–20° with no play in the model | **Arm stick-slip friction** (breakaway near 1.9 V): the arm sticks until the voltage breaks it free | Ladder row B |
 | Encoder counts | **Negligible** in the hold (0.77° to 0.81°) | Ladder row C |
 | Driver loss and supply limit | **Small**: +0.2 V rms | Ladder row D |
@@ -88,6 +88,9 @@ The ticket asks for friction, quantisation and delay to be added one at a time:
 - **Delay** is the gear play, row F. It is the effect that closes the gap.
 
 ## 5. A measurement pitfall found on the way
+
+The time at the voltage limit (`metrics.saturation`) had the same flaw and is now weighted by time too: the FP-91 "sim rig" rows went from 57–59 % to 20–23 %.
+
 
 The solver takes many short steps during the chatter and few elsewhere. A plain average over its samples therefore overweights the chatter. On the even grid, the 4° model's spread is 2.1°, not 2.8° as first computed.
 

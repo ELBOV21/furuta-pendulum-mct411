@@ -202,7 +202,7 @@ function s = holdStats(t, theta0, theta1, u, from)
 % balancing after `from` s: the pendulum's spread and mean (deg), the voltage, the chatter, the arm
 k = t >= from;
 th1 = rad2deg(wrapToPi(theta1(k)));
-s = struct(pendStd=std(th1), pendMean=mean(th1), uRms=rms(u(k)), satPct=100*mean(abs(u(k)) >= 9.99), ...
+s = struct(pendStd=std(th1), pendMean=mean(th1), uRms=rms(u(k)), satPct=100*metrics.saturation(t(k), u(k), furutaParams().uLimit), ...
     chatterHz=chatterHz(t, theta1, from), armMin=min(rad2deg(theta0(k))), armMax=max(rad2deg(theta0(k))));
 end
 

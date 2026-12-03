@@ -72,6 +72,13 @@ classdef tMetrics < matlab.unittest.TestCase
             testCase.verifyEqual(metrics.peakControl([2; -11; 4]), 11);
         end
 
+        function saturationIsWeightedByTime(testCase)
+            % at the limit for the first half second, sampled 100 times as densely
+            t = [linspace(0, 0.5, 1000), linspace(0.51, 1, 10)]';
+            u = [10*ones(1000, 1); zeros(10, 1)];
+            testCase.verifyEqual(metrics.saturation(t, u, 10), 0.5, AbsTol=0.02);
+        end
+
         function steadyStateErrorIsWeightedByTime(testCase)
             % a square wave of +-1 with many more samples on the +1 half (as a solver bunches
             % its steps): the time-weighted mean is 0 and the rms 1, whatever the spacing
@@ -95,7 +102,7 @@ classdef tMetrics < matlab.unittest.TestCase
             u(t >= 1 & t < 1.5) = 11;            % 0.5 s at +11
             u(t >= 3 & t < 3.2) = -10.95;        % 0.2 s at -11 within 1 %
             [fraction, longest] = metrics.saturation(t, u, 11);
-            testCase.verifyEqual(fraction, 0.07, AbsTol=1e-12);
+            testCase.verifyEqual(fraction, 0.7/9.99, AbsTol=1e-12);   % 0.7 s of the 9.99 s between the first and last sample
             testCase.verifyEqual(longest, 0.49, AbsTol=1e-9);
         end
     end
