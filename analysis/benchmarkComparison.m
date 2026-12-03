@@ -13,8 +13,10 @@ function [summary, runs] = benchmarkComparison(opts)
 %     "rig"        the runs in data/ from opts.Since on, named
 %                  <date>_<law>_<test>_runN, without an "invalid:" note
 %     "sim rig"    the rig's gains (params/rigGains.m) on the analytic plant
-%                  with 4 deg of gear play, which reproduces the rig's 2.9 deg
-%                  rms and 6.7 V rms while balancing: the like-for-like model
+%                  with 4 deg of gear play: the like-for-like model. It gives
+%                  the rig's 11 Hz chatter, 2.1 deg rms against the rig's 2.9
+%                  and 6.6 V rms against 7.3 (5 deg fits better: FP-92,
+%                  docs/sim-vs-experiment.md)
 %     "sim design" the design gains (the report's) on the analytic plant
 %                  with the harness effects, without the play
 %   Tests: hold, step (20 deg arm target), release (5 deg), and handover: the

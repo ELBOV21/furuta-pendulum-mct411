@@ -11,7 +11,7 @@ The metrics are computed by [analysis/benchmarkMetrics.m](../analysis/benchmarkM
 | | Rig | Simulation |
 |---|---|---|
 | Gains | the rig's (`params/rigGains.m`, built with `rigBuild`) | the design (report), and the rig's for the simulation-versus-experiment comparison (`gainSet("rig")`) |
-| Plant | the rig | `FurutaPlantAnalytic` with the harness effects; for rig comparisons the backlash plant with **4° of play** (it reproduces the rig's 2.9° rms and 6.7 V rms while balancing) |
+| Plant | the rig | `FurutaPlantAnalytic` with the harness effects; for rig comparisons the backlash plant with **4° of play**: it gives the rig's 11 Hz chatter, 2.1° rms against the rig's 2.9° and 6.6 V rms against 7.3 V; 5° fits better ([sim-vs-experiment.md](sim-vs-experiment.md), FP-92) |
 | MAX VOLTAGE | **11 V** for every benchmark run | P.uLimit (10 V) for the design; 11 V with the rig's gains |
 | Arm target | 0°, except in the step test | 0° |
 | Before | [docs/rig-checklist.md](rig-checklist.md) | — |

@@ -31,9 +31,10 @@ S.polePlacement.uc = 0;
 % Kp1 = -K(2), Kd0 = -K(3), Kd1 = -K(4)), with a faster arm integral (FP-76). The rig's PID
 % before (Kp1 35.68, Kd1 2.94, Kp0 1, Ki0 0.3, Kd0 2; run N, 2026-11-21) balanced 17.7 s
 % until stopped, but its arm wandered from -81 to +40 deg. On the backlash plant with 4 deg
-% of play, which reproduces the rig's 2.9 deg rms pendulum and 6.7 V rms, over 60 s with a
+% of play (close to the rig's chatter: docs/sim-vs-experiment.md), over 60 s with a
 % -1.2 deg pendulum offset: arm peak 29 deg instead of 41, back within 5 deg in 3.0 s
-% instead of 7.5, pendulum 2.91 deg rms instead of 2.82; both held. Ki0 0.3 -> 1 brought the
+% instead of 7.5, pendulum 2.91 deg rms instead of 2.82 (averaged over the solver's samples, which overweights the
+% chatter: FP-92); both held. Ki0 0.3 -> 1 brought the
 % arm back in 2.7 s instead of 9.3 (2 deg play); 2 added little.
 % Design (trial 5): Kp1 47.84, Kd1 4.592, Kp0 1.223, Ki0 0.112, Kd0 1.91, uc 1.8.
 S.pid.Kp1 = 37.8991;   % V/rad

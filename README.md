@@ -3,7 +3,7 @@
 Rotary inverted pendulum: modelling, hybrid control and real-time dashboard.
 Major task project for MCT411 Hybrid Control Systems, MCT413s Control Systems Design (2) and MCT414 Modern Control, Ain Shams University, Fall 2026.
 
-A motor turns a horizontal arm. A free pendulum hangs at the arm's tip. The system swings the pendulum up with an energy controller, balances it upright with PID, pole placement or LQR, and switches between them with a Stateflow supervisor. The controller runs on an Arduino in real time and a MATLAB dashboard shows the signals and a 3D digital twin.
+A motor turns a horizontal arm. A free pendulum hangs at the arm's tip. The system swings the pendulum up with an energy controller, balances it upright with PID, pole placement or LQR, and switches between them with a Stateflow supervisor. The controller runs in real time on an ESP32 board, built from Simulink through the Arduino support package, and a MATLAB dashboard (the rig console) shows the signals and a 3D digital twin.
 
 ## Quick start
 

@@ -72,6 +72,16 @@ classdef tMetrics < matlab.unittest.TestCase
             testCase.verifyEqual(metrics.peakControl([2; -11; 4]), 11);
         end
 
+        function steadyStateErrorIsWeightedByTime(testCase)
+            % a square wave of +-1 with many more samples on the +1 half (as a solver bunches
+            % its steps): the time-weighted mean is 0 and the rms 1, whatever the spacing
+            t = [linspace(0, 0.5, 400), linspace(0.5 + 1e-9, 1, 10)]';
+            e = [ones(400, 1); -ones(10, 1)];
+            [m, r] = metrics.steadyStateError(t, e, 1);
+            testCase.verifyEqual(m, 0, AbsTol=0.03);
+            testCase.verifyEqual(r, 1, AbsTol=1e-9);
+        end
+
         function rmsControlOfASine(testCase)
             t = (0:testCase.Dt:2)';
             testCase.verifyEqual(metrics.rmsControl(t, 6*sin(2*pi*t)), 6/sqrt(2), RelTol=1e-4);

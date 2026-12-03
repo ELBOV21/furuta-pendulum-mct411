@@ -11,6 +11,6 @@ Simulink and Stateflow models. One small file per subsystem, connected by model 
 | `controllers/` | PID, pole placement, LQR and swing-up laws |
 | `supervisor/` | Top controller model `FurutaController.slx`, its buses (`FurutaInterface.sldd`), the mode enumeration and the supervisor |
 | `hil/` | Hardware harness `FurutaHardware.slx`: FurutaController on the ESP32 with the rig's sensor and motor drivers |
-| `twin/` | Digital twin model or geometry |
+| `twin/` | The 3D digital twin (`FurutaTwin`) and its model ghost (`TwinGhost`), shown in the rig console |
 
 Before you edit a model: take the Jira ticket, tell the team, and work on a branch.
