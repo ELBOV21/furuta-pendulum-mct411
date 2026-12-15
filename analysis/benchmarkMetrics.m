@@ -13,8 +13,8 @@ function row = benchmarkMetrics(run, test, opts)
 %     "hold"     quiet balancing: the error is theta1 from upright. Window:
 %                30 s, from 2 s after the pendulum is caught on the rig (the
 %                first Stabilize), from t = 0 in simulation.
-%   The metrics (metrics.*): maximum deviation, peak time, overshoot,
-%   settling time, steady-state error (mean and rms over the last second of
+%   The metrics (metrics.*): maximum deviation, rise time (90 % to 10 % of
+%   the starting error), peak time, overshoot, settling time, steady-state error (mean and rms over the last second of
 %   the window), IAE, ISE, ITAE, peak and rms control, and the fraction of
 %   time at the voltage limit. Angles in deg, times in s, voltage in V.
 %
@@ -87,6 +87,7 @@ end
 row = table(test, source, string(run.settings.law), start, tw(end) - tw(1), ...
     VariableNames=["test", "source", "law", "startS", "windowS"]);
 row.maxDeviation = metrics.maxDeviation(e);
+row.riseTimeS = metrics.riseTime(tw, e);
 [row.overshootPct, row.peakTimeS] = metrics.overshoot(tw, e);
 row.settlingTimeS = metrics.settlingTime(tw, e, opts.Band);
 [row.steadyMean, row.steadyRms] = metrics.steadyStateError(tw, e, 1);

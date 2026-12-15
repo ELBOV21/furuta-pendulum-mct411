@@ -49,6 +49,15 @@ classdef tMetrics < matlab.unittest.TestCase
             testCase.verifyEqual(metrics.overshoot(t, -exp(-t)), 0, "a negative start too");
         end
 
+        function riseTimeFrom90To10Percent(testCase)
+            % 5 exp(-t/0.2): 90 % at 0.2 ln(1/0.9), 10 % at 0.2 ln 10, so the rise is 0.2 ln 9
+            t = (0:testCase.Dt:3)';
+            testCase.verifyEqual(metrics.riseTime(t, 5*exp(-t/0.2)), 0.2*log(9), AbsTol=2*testCase.Dt);
+            testCase.verifyEqual(metrics.riseTime(t, -5*exp(-t/0.2)), 0.2*log(9), "a negative start too", AbsTol=2*testCase.Dt);
+            testCase.verifyEqual(metrics.riseTime(t, 2*ones(size(t))), Inf, "never gets there");
+            testCase.verifyTrue(isnan(metrics.riseTime(t, zeros(size(t)))), "nothing to rise from");
+        end
+
         function settlingTimeIntoTheBand(testCase)
             % 5 exp(-t/0.2) leaves the band of 1 at t = 0.2 ln 5
             t = (0:testCase.Dt:3)';
@@ -70,6 +79,13 @@ classdef tMetrics < matlab.unittest.TestCase
         function maxDeviationAndPeakControl(testCase)
             testCase.verifyEqual(metrics.maxDeviation([1 -7 3]), 7);
             testCase.verifyEqual(metrics.peakControl([2; -11; 4]), 11);
+        end
+
+        function saturationIsWeightedByTime(testCase)
+            % at the limit for the first half second, sampled 100 times as densely
+            t = [linspace(0, 0.5, 1000), linspace(0.51, 1, 10)]';
+            u = [10*ones(1000, 1); zeros(10, 1)];
+            testCase.verifyEqual(metrics.saturation(t, u, 10), 0.5, AbsTol=0.02);
         end
 
         function steadyStateErrorIsWeightedByTime(testCase)
@@ -95,7 +111,7 @@ classdef tMetrics < matlab.unittest.TestCase
             u(t >= 1 & t < 1.5) = 11;            % 0.5 s at +11
             u(t >= 3 & t < 3.2) = -10.95;        % 0.2 s at -11 within 1 %
             [fraction, longest] = metrics.saturation(t, u, 11);
-            testCase.verifyEqual(fraction, 0.07, AbsTol=1e-12);
+            testCase.verifyEqual(fraction, 0.7/9.99, AbsTol=1e-12);   % 0.7 s of the 9.99 s between the first and last sample
             testCase.verifyEqual(longest, 0.49, AbsTol=1e-9);
         end
     end
