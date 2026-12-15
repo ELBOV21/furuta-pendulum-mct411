@@ -6,7 +6,7 @@ Faculty of Engineering, Ain Shams University, Fall 2026
 **Team:** *[team name, members and IDs, and the team leader]*
 **Repository:** *[link]*  **Demo video:** *[link]*
 
-> **DRAFT, 2026-12-03.** Parts marked *[...]* are still to be filled in. Section 9 waits for the same-day rig comparison and the release and push runs.
+> **DRAFT, 2026-12-15.** Parts marked *[...]* are still to be filled in. Section 9 waits for the same-day rig comparison and the release and push runs.
 
 ---
 
@@ -69,7 +69,7 @@ Symbols follow Figure 1 of the project description (`docs/conventions.md`).
 
 ### 3.1 Equations of motion
 
-We used the Euler–Lagrange method, with the two angles as generalised coordinates. It needs only the kinetic and potential energies, and the internal forces between the arm and the pendulum never appear. The derivation is a live script, `derivation/deriveFurutaEquations.m` (Symbolic Math Toolbox). It writes the generated files that the models call.
+We used the Euler–Lagrange method, with the two angles as generalised coordinates, as in the reference derivation of [2]. It needs only the kinetic and potential energies, and the internal forces between the arm and the pendulum never appear. The derivation is a live script, `derivation/deriveFurutaEquations.m` (Symbolic Math Toolbox). It writes the generated files that the models call.
 
 The result has the form
 
@@ -103,7 +103,7 @@ The input is a voltage, because that is what the driver delivers. The motor mode
 The brush drop Vb is in this equation; the winding inductance is left out (section 3.2). Linearised, this is τ = kU u − kB θ̇0, with kU = 0.105 N·m/V and kB = 0.100 N·m·s/rad. The back-EMF term acts like viscous damping, 17 times larger than the arm's mechanical friction.
 
 **Friction:**
-- **Arm:** stick-slip. It holds up to a breakaway torque Ts0, and once moving it has a running torque Tc0 plus viscous b0.
+- **Arm:** stick-slip, after Karnopp [7]. It holds up to a breakaway torque Ts0, and once moving it has a running torque Tc0 plus viscous b0.
 - **Pendulum bearing:** viscous b1 plus a small dry friction Tc1.
 
 ### 3.4 Two simulation models
@@ -201,6 +201,21 @@ The linear model follows the nonlinear fall within 5 % up to about 80°, so it i
 
 ## 6. Controller design
 
+### 6.0 The design procedure (Figure 2 of the project description)
+
+Each controller was designed by the standard procedure of Figure 2 of the project description [1]. The table shows where each step is done in this report and in the repository.
+
+| Step of Figure 2 | What it means here | PID | Pole placement | LQR |
+|---|---|---|---|---|
+| 1. Physical system | the rig, its sensors, motor and limits | §2 | §2 | §2 |
+| 2. Setting control requirements | the eight requirements, the same for all three laws | §6.1 | §6.1 | §6.1 |
+| 3. Control system modelling | the identified nonlinear model, linearised at upright and discretised at 5 ms | §3–5 | §3–5 | §3–5 |
+| 4. Apply control theory | design the law and choose its gains | two loops, pole and margin search (§6.3, `pidDesign.m`) | poles bounded by the requirements, 270 sets screened (§6.4, `polePlacementDesign.m`) | Bryson's rule, eight trials (§6.5, `lqrDesign.m`) |
+| 5. Verify control results | simulate against the requirements, on the nonlinear plant with the rig's effects, and test robustness | §6.6 | §6.6 | §6.6 |
+| 6. Test the control loop | run the same controller on the hardware | §8–9 | §8–9 | §8–9 |
+
+Where step 6 showed a gap (the gear play), the loop went back to step 3: the play was added to the model (§10) and the rig's gains were re-tuned on it (§6.6).
+
 ### 6.1 Requirements
 
 The project description names the metrics but gives no values, so we derived them from the analysis and the rig's limits (`docs/requirements.md`). The **standard disturbance** is a release from θ1 = 5°, at rest, with the arm at 0.
@@ -295,7 +310,7 @@ Each requirement bounds the poles:
 
 J = ∫ (xᵀQx + Ru²) dt, with K = lqrd(A, B, Q, R, Ts).
 
-**Bryson's rule:** each weight is 1/(largest acceptable value)². That turns rad, rad/s and V into equal costs at the limit, so each weight has a physical meaning.
+**Bryson's rule** [6]: each weight is 1/(largest acceptable value)². That turns rad, rad/s and V into equal costs at the limit, so each weight has a physical meaning.
 
 | Quantity | Limit | Why |
 |---|---|---|
@@ -353,7 +368,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 ### 6.7 State observer (optional)
 
-**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`).
+**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter [4] on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`). The idea of an observer that predicts past the sensor lag came from another team's report [8], which traced a similar 9–11 Hz oscillation to motor-side encoder play. The design, gains and tests here are our own.
 
 **Where it is used:**
 - **Only the balance laws** use the observer's estimate. The supervisor, the safety gate, the trips and the logs keep the measured one.
@@ -364,7 +379,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 **On the rig** (30 Nov, pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The filter on 28 November gave 7.3 V and 2.9°.
 
-That comparison spans two days and different tapping. The same-day comparison is in section 9.4 *[to be completed]*.
+That comparison spans two days and different tapping. The same-day comparison is in section 9.5 *[to be completed]*.
 
 ![Observer in simulation](figures/fp108-observer.png)
 
@@ -372,7 +387,7 @@ That comparison spans two days and different tapping. The same-day comparison is
 
 ### 7.1 Energy-based swing-up
 
-The pendulum's energy, zero when upright at rest, normalised:
+The swing-up follows the energy control of Åström and Furuta [3]. The pendulum's energy, zero when upright at rest, normalised:
 
 > E = β/2 θ̇1² + δ(cos θ1 − 1),  e = E / (2δ)
 
@@ -464,7 +479,7 @@ The C drivers are called from MATLAB Function blocks with `coder.ceval`, and com
 | SafeStop | arm past 150° (supervisor) | ENABLE off |
 | Heartbeat | no command from the PC for 0.5 s: MOTOR, ENABLE and SWING-UP off, latched | switching them off and on |
 | STOP button | all three off at once | — |
-| 12 V switch | the manual emergency stop, within reach in every session | — |
+| 12 V switch | the **emergency stop**: it cuts the motor supply directly. Within reach in every session, with someone assigned to it (`docs/rig-checklist.md`) | — |
 
 `tests/tSafetyTrip.m` tests every trip and every re-arm condition. `docs/rig-checklist.md` is the session procedure.
 
@@ -504,9 +519,12 @@ The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1.
 
 ### 9.1 Metrics
 
+The definitions follow [5].
+
 | Metric | Definition |
 |---|---|
 | Maximum deviation | largest \|e\| in the window |
+| Rise time | time from 90 % to 10 % of the starting error (the response is a regulator: it starts away from 0 and should return to 0) |
 | Overshoot, peak time | largest excursion past the reference, in % of the starting error, and when |
 | Settling time | time after which \|e\| stays inside the band (1° for θ1, 5° for θ0) |
 | Steady-state error | mean and rms of e over the last 1 s |
@@ -515,7 +533,29 @@ The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1.
 
 All averages are weighted by time, so the simulation's uneven solver steps count correctly.
 
-### 9.2 Rig results, 28 November
+### 9.2 Simulation: every metric, release from 5°
+
+The standard disturbance on the nonlinear harness, with the design gains (table `fp91-comparison.md`, rows "sim design").
+
+| Metric | PID | Pole placement | LQR |
+|---|---|---|---|
+| Maximum deviation | 5.0° | 5.0° | 5.0° |
+| Rise time (90 % to 10 %) | 0.086 s | 0.053 s | 0.057 s |
+| Peak time | 0.29 s | 0.19 s | 0.18 s |
+| Overshoot | 28 % | 27 % | 29 % |
+| Settling time (±1°) | 0.40 s | 0.25 s | 0.27 s |
+| Steady-state error, rms over the last second | 0.13° | 0.12° | 0.19° |
+| IAE | 1.2 deg·s | 1.0 deg·s | 1.1 deg·s |
+| ISE | 1.4 deg²·s | 1.1 deg²·s | 1.2 deg²·s |
+| ITAE | 1.7 deg·s² | 1.6 deg·s² | 2.0 deg·s² |
+| Peak voltage | 6.0 V | 5.8 V | 5.8 V |
+| RMS voltage | 1.7 V | 1.6 V | 1.8 V |
+
+Pole placement is the quickest (rise, settling and IAE), and LQR has the earliest peak. All three have the same maximum deviation, the 5° start itself.
+
+The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time means little on the rig: the 11 Hz chatter crosses 10 % of the start within 0.03 s, before the pendulum has truly settled.
+
+### 9.3 Rig results, 28 November
 
 **Holding, 30 s:**
 
@@ -543,7 +583,7 @@ All averages are weighted by time, so the simulation's uneven solver steps count
 
 ![Holding, rig and simulation](figures/fp91-hold.png)
 
-### 9.3 Comparison
+### 9.4 Comparison
 
 - **In simulation, on the design model:** all three meet every requirement. Pole placement settles fastest, LQR has the lowest error integrals, and PID has the largest phase margin (section 6.6).
 - **On the rig:** all three balance with the same 2.9° chatter, set by the gear play rather than by the law (section 10). The differences show in the arm:
@@ -551,7 +591,9 @@ All averages are weighted by time, so the simulation's uneven solver steps count
   - **LQR** lets the arm wander furthest, but held every handover.
   - **Pole placement** had the one fall during a step.
 
-*[Section 9.4, to complete after the next rig session:]*
+### 9.5 Rig results, final session
+
+*[To complete after the next rig session:]*
 - *The same-day comparison of the filter and the observer.*
 - *The 5° releases for each law: settling, overshoot, IAE.*
 - *The pushes: recovery and maximum deviation, repeated at least twice.*
@@ -626,16 +668,38 @@ A gearbox without play, or an encoder on the arm itself, would bring the rig clo
 
 ## 12. Contribution of each team member
 
-*[Required section. Fill in from `docs/CONTRIBUTIONS.md`: for each member, the role, the main areas and the Jira tickets. The Jira project and the git history record who did what.]*
+*[Required: the rubric gives 0 for this item without it. Put each member's name against the areas they did, using `docs/CONTRIBUTIONS.md`, the Jira assignees and the git history. Add hardware and meeting work that has no commit. Then delete this note.]*
 
-| Member | Role | Main contributions |
-|---|---|---|
-| | | |
+| Member (ID) | Role | Work areas | Jira tickets |
+|---|---|---|---|
+| *[name]* | Team lead, integration | repository, Jira, merging, the rig sessions | FP-1–4, FP-11–12 |
+| *[name]* | Modelling and stability | derivation, the two plants, validation, linearisation, stability, controllability and observability | FP-32–38, FP-41–43 |
+| *[name]* | PID and pole placement | requirements, PID, pole placement, their rig tuning | FP-44, FP-47–48, FP-75–76 |
+| *[name]* | LQR and hybrid control | LQR, swing-up, Stateflow supervisor, its tests | FP-49, FP-63–68 |
+| *[name]* | Hardware | build, wiring, identification, the board model, the safety trips | FP-53–61, FP-69–74 |
+| *[name]* | Dashboard and twin | the rig console, the link, the twin and its ghost | FP-78–83 |
+| *[name]* | Testing and documentation | benchmark protocol and metrics, simulation against experiment, observer, report, video | FP-86–92, FP-108, FP-93–106 |
+
+The ticket ranges are where the work is recorded in Jira; change them to match who actually did each ticket.
 
 ## 13. References
 
-1. Project description, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University, Fall 2026.
-2. *[Add every external source used, from `docs/report/references.md`: textbooks, datasheets (MT6701, Cytron MD10C, ESP32 PCNT and I²C), MathWorks documentation, and any video from section 9 of the project description that was used.]*
+*[Confirm each source was used, and add any other: every external source must be cited (project description, section 7). Sources marked † are the ones the team's notes and code point to; check them before submission.]*
+
+1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University, Fall 2026.
+2. † B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
+3. † K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
+4. † K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
+5. † K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall, 2010. Used for: the transient-response definitions and the error integrals.
+6. † A. E. Bryson and Y.-C. Ho, *Applied Optimal Control*, Hemisphere, 1975. Used for: Bryson's rule for the LQR weights.
+7. D. Karnopp, "Computer simulation of stick-slip friction in mechanical dynamic systems", *Journal of Dynamic Systems, Measurement, and Control*, vol. 107, no. 1, pp. 100–103, 1985. Used for: the arm's stick-slip friction model.
+8. † *Furuta Pendulum: Modeling, Identification and Control*, technical report of another MCT411 team (Team 8), Ain Shams University, 21 November 2026 *[confirm the team's name with them]*. Used for: the idea of a predicting observer (§6.7). Cited for academic integrity, as the project description requires.
+9. † R. Tedrake, *Underactuated Robotics*, course notes, MIT (underactuated.mit.edu). Used for: energy shaping and LQR background.
+10. MagnTek, *MT6701 magnetic angle sensor datasheet*. Used for: the I²C angle registers and resolution.
+11. Cytron Technologies, *MD10C 10 A DC motor driver datasheet*. Used for: the PWM and direction inputs.
+12. Espressif Systems, *ESP32 Technical Reference Manual* and *ESP-IDF v4.4 Programming Guide* (pulse counter and I²C drivers). Used for: the encoder and sensor drivers in `models/hil/src/`.
+13. The MathWorks, documentation for Simulink, Stateflow, Simscape Multibody, Control System Toolbox (`place`, `lqrd`, `dlqe`) and the Simulink Support Package for Arduino Hardware, R2026a.
+14. *[Any video from section 9 of the project description that the team used, with its link.]*
 
 ---
 

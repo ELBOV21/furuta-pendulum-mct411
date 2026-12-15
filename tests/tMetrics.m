@@ -49,6 +49,15 @@ classdef tMetrics < matlab.unittest.TestCase
             testCase.verifyEqual(metrics.overshoot(t, -exp(-t)), 0, "a negative start too");
         end
 
+        function riseTimeFrom90To10Percent(testCase)
+            % 5 exp(-t/0.2): 90 % at 0.2 ln(1/0.9), 10 % at 0.2 ln 10, so the rise is 0.2 ln 9
+            t = (0:testCase.Dt:3)';
+            testCase.verifyEqual(metrics.riseTime(t, 5*exp(-t/0.2)), 0.2*log(9), AbsTol=2*testCase.Dt);
+            testCase.verifyEqual(metrics.riseTime(t, -5*exp(-t/0.2)), 0.2*log(9), "a negative start too", AbsTol=2*testCase.Dt);
+            testCase.verifyEqual(metrics.riseTime(t, 2*ones(size(t))), Inf, "never gets there");
+            testCase.verifyTrue(isnan(metrics.riseTime(t, zeros(size(t)))), "nothing to rise from");
+        end
+
         function settlingTimeIntoTheBand(testCase)
             % 5 exp(-t/0.2) leaves the band of 1 at t = 0.2 ln 5
             t = (0:testCase.Dt:3)';

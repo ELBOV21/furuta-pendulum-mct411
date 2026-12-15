@@ -18,28 +18,28 @@ Mean, with the range (smallest to largest) over the runs; n runs or events. Writ
 
 ## step
 
-| law | source | n | max deviation (deg) | overshoot (%) | IAE (deg s) | pendulum max (deg) | held |
-|---|---|---|---|---|---|---|---|
-| Pid | rig | 3 | 32 (25 to 43) | 5.4e+02 (64 to 1.5e+03) | 1e+02 (60 to 1.9e+02) | 7.5 (7 to 7.9) | 100 % |
-| Pid | sim design | 1 | 20 | 21 | 36 | 2 | 100 % |
-| Pid | sim rig | 1 | 21 | 38 | 26 | 4.7 | 100 % |
-| PolePlacement | rig | 3 | 41 (38 to 47) | 2.6e+02 (97 to 5.6e+02) | 1.5e+02 (1.1e+02 to 1.8e+02) | 64 (9 to 1.7e+02) | 67 % (0 % to 100 %) |
-| PolePlacement | sim design | 1 | 20 | 25 | 37 | 2 | 100 % |
-| PolePlacement | sim rig | 1 | 21 | 32 | 24 | 4.7 | 100 % |
-| Lqr | rig | 3 | 42 (30 to 55) | 2.2e+03 (1.3e+02 to 6.4e+03) | 1.1e+02 (96 to 1.2e+02) | 7.9 (7.3 to 8.5) | 100 % |
-| Lqr | sim design | 1 | 20 | 32 | 58 | 2 | 100 % |
-| Lqr | sim rig | 1 | 21 | 42 | 25 | 4.5 | 100 % |
+| law | source | n | max deviation (deg) | rise (s) | overshoot (%) | settling (s) | IAE (deg s) | pendulum max (deg) | held |
+|---|---|---|---|---|---|---|---|---|---|
+| Pid | rig | 3 | 32 (25 to 43) | 0.39 (0.2 to never below 10 %) | 5.4e+02 (64 to 1.5e+03) | 10 (10 to not settled) | 1e+02 (60 to 1.9e+02) | 7.5 (7 to 7.9) | 100 % |
+| Pid | sim design | 1 | 20 | 1.1 | 21 | 0.78 | 36 | 2 | 100 % |
+| Pid | sim rig | 1 | 21 | 0.28 | 38 | 9.4 | 26 | 4.7 | 100 % |
+| PolePlacement | rig | 3 | 41 (38 to 47) | 0.43 (0.25 to 0.7) | 2.6e+02 (97 to 5.6e+02) | Inf | 1.5e+02 (1.1e+02 to 1.8e+02) | 64 (9 to 1.7e+02) | 67 % (0 % to 100 %) |
+| PolePlacement | sim design | 1 | 20 | 1.4 | 25 | 1.1 | 37 | 2 | 100 % |
+| PolePlacement | sim rig | 1 | 21 | 0.28 | 32 | 6.2 | 24 | 4.7 | 100 % |
+| Lqr | rig | 3 | 42 (30 to 55) | 0.19 (0 to 0.28) | 2.2e+03 (1.3e+02 to 6.4e+03) | 10 (10 to not settled) | 1.1e+02 (96 to 1.2e+02) | 7.9 (7.3 to 8.5) | 100 % |
+| Lqr | sim design | 1 | 20 | 2.1 | 32 | 9.8 | 58 | 2 | 100 % |
+| Lqr | sim rig | 1 | 21 | 0.28 | 42 | 9.5 | 25 | 4.5 | 100 % |
 
 ## release
 
-| law | source | n | max deviation (deg) | overshoot (%) | settling (s) | IAE (deg s) | u peak (V) |
-|---|---|---|---|---|---|---|---|
-| Pid | sim design | 1 | 5 | 28 | 0.4 | 1.2 | 6 |
-| Pid | sim rig | 1 | 5.5 | 1.1e+02 | Inf | 9.2 | 10 |
-| PolePlacement | sim design | 1 | 5 | 27 | 0.25 | 1 | 5.8 |
-| PolePlacement | sim rig | 1 | 5.5 | 1.1e+02 | 5 | 9.2 | 10 |
-| Lqr | sim design | 1 | 5 | 29 | 0.27 | 1.1 | 5.8 |
-| Lqr | sim rig | 1 | 5.5 | 1e+02 | 5 | 9.2 | 10 |
+| law | source | n | max deviation (deg) | rise (s) | peak time (s) | overshoot (%) | settling (s) | pendulum rms, last second (deg) | IAE (deg s) | ISE (deg² s) | ITAE (deg s²) | u peak (V) | u rms (V) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pid | sim design | 1 | 5 | 0.086 | 0.29 | 28 | 0.4 | 0.13 | 1.2 | 1.4 | 1.7 | 6 | 1.7 |
+| Pid | sim rig | 1 | 5.5 | 0.027 | 0.26 | 1.1e+02 | Inf | 2.1 | 9.2 | 24 | 23 | 10 | 6.6 |
+| PolePlacement | sim design | 1 | 5 | 0.053 | 0.19 | 27 | 0.25 | 0.12 | 1 | 1.1 | 1.6 | 5.8 | 1.6 |
+| PolePlacement | sim rig | 1 | 5.5 | 0.027 | 0.26 | 1.1e+02 | 5 | 2.1 | 9.2 | 23 | 22 | 10 | 6.6 |
+| Lqr | sim design | 1 | 5 | 0.057 | 0.18 | 29 | 0.27 | 0.19 | 1.1 | 1.2 | 2 | 5.8 | 1.8 |
+| Lqr | sim rig | 1 | 5.5 | 0.026 | 0.33 | 1e+02 | 5 | 2.1 | 9.2 | 23 | 22 | 10 | 6.8 |
 
 ## handover
 

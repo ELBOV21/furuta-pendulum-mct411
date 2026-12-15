@@ -37,6 +37,7 @@ For `release`, `step` and `hold` (`benchmarkMetrics(run, test)`); angles in degr
 | Metric | Definition |
 |---|---|
 | maximum deviation | largest \|e\| in the window |
+| rise time | time from the first sample at or below 90 % of the starting \|e\| to the first at or below 10 % (Inf if it never gets there) |
 | peak time | time of the largest excursion past the reference, on the side opposite to the start (NaN if none) |
 | overshoot | that excursion, in % of \|e\| at the start |
 | settling time | first time after which \|e\| stays inside the band; Inf if it never does within the window |
