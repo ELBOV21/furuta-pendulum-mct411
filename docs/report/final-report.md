@@ -6,7 +6,7 @@ Faculty of Engineering, Ain Shams University, Fall 2026
 **Team:** *[team name, members and IDs, and the team leader]*
 **Repository:** *[link]*  **Demo video:** *[link]*
 
-> **DRAFT, 2026-12-15.** Parts marked *[...]* are still to be filled in. Section 9 waits for the same-day rig comparison and the release and push runs.
+> **DRAFT, 2026-12-15.** Parts marked *[...]* are still to be filled in: the team, the links, the contribution log and the reference check.
 
 ---
 
@@ -53,7 +53,7 @@ One idea runs through the whole project: **a single controller model, `FurutaCon
 | Pendulum | 3D-printed rod with an 8 g coin at the tip, 15 g in total, on a 609ZZ bearing |
 | Link to the PC | USB serial at 921600 baud: telemetry every 5 ms, commands at 10 Hz |
 
-*[Photo of the rig]*
+![The rig balancing with LQR, the console behind it (15 December)](figures/final-rig-photo.jpg)
 
 The wiring and pin map are in `hardware/wiring.md` (Figure: `fp58-wiring-diagram.png`).
 
@@ -379,7 +379,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 **On the rig** (30 Nov, pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The filter on 28 November gave 7.3 V and 2.9°.
 
-That comparison spans two days and different tapping. The same-day comparison is in section 9.5 *[to be completed]*.
+That comparison spans two days and different tapping. A same-day comparison was not made (section 9.5), so the observer's gain on the rig is indicative only.
 
 ![Observer in simulation](figures/fp108-observer.png)
 
@@ -428,7 +428,7 @@ The supervisor is the Stateflow chart `FurutaController/Supervisor/ModeLogic`, b
 | Enabled / Recover | Recover (4) | brakes the arm and brings it to the middle |
 | SafeStop | SafeStop (3) | off, latched until disabled |
 
-*[Screenshot of the chart]*
+![The supervisor chart, FurutaController/Supervisor/ModeLogic](figures/final-stateflow-chart.png)
 
 | Guard | When | Numbers (rig) |
 |---|---|---|
@@ -509,13 +509,17 @@ It moves from the same two measured angles the controller uses, ten times a seco
 
 A second, cyan "ghost" rig, `TwinGhost.m`, shows the plant model's prediction. It runs from the board's state with the voltage the board applied, resynchronises every 0.2 s, and shows how far the model drifts in that time.
 
-**Limitation:** drawing the 3D view can hold MATLAB up. On the rig the twin is therefore switched on from the console (VIEW) and starts off. *[Confirm in the final session: the twin running live with the rig, for the video.]*
+**Limitation:** drawing the 3D view can hold MATLAB up. On the rig the twin is therefore switched on from the console (VIEW) and starts off.
+
+**Live on the rig:** in the final session (15 December) the twin ran with the rig for over a minute, with LQR: a swing-up, a hold, a fall and an automatic swing-up again, with no trip and no link loss during the recording. The screen recording is in the demo video.
+
+![The console with the twin, live on the rig](figures/final-twin-live.png)
 
 ![Twin](figures/fp82-twin.png)
 
 ## 9. Results and comparison of the controllers
 
-The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs are from 28 November, with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
+The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs are from 28 November (holds, swing-ups, arm steps; section 9.3) and 15 December (holds, releases, pushes; section 9.5), with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
 
 ### 9.1 Metrics
 
@@ -591,12 +595,57 @@ The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time
   - **LQR** lets the arm wander furthest, but held every handover.
   - **Pole placement** had the one fall during a step.
 
-### 9.5 Rig results, final session
+### 9.5 Rig results, final session (15 December)
 
-*[To complete after the next rig session:]*
-- *The same-day comparison of the filter and the observer.*
-- *The 5° releases for each law: settling, overshoot, IAE.*
-- *The pushes: recovery and maximum deviation, repeated at least twice.*
+The velocity-filter build, MAX VOLTAGE 11 V, the rig's gains. Computed by `analysis/finalSession.m` (`tables/final-*.csv`). In the whole session there were no trips, no missed sensor reads and one repeated read.
+
+**Why "settling into the chatter".** On the rig the pendulum never stays inside the protocol's 1° band, because the gear play keeps it chattering at about 3° rms (section 10). We therefore measure settling against each law's own **holding level L**: the 99th percentile of |θ1| while it holds undisturbed (7.1–7.5°). Settling time is the time after which |θ1| stays below L for 1 s.
+
+**Holding, 30 s** (a second day, to compare with 28 November in section 9.3):
+
+| Law | Pendulum rms | Pendulum max | Holding level L | Voltage rms | Time at the limit | Chatter | Arm range |
+|---|---|---|---|---|---|---|---|
+| PID | 3.0° | 10.4° | 7.5° | 7.3 V | 30 % | 11.5 Hz | 85° |
+| Pole placement | 3.1° | 9.0° | 7.1° | 7.5 V | 33 % | 10.5 Hz | 60° |
+| LQR | 3.1° | 9.1° | 7.4° | 7.5 V | 36 % | 10.9 Hz | 88° |
+
+The two days agree within 0.2° and 0.2 V: the chatter is a property of the rig, not of the day.
+
+**Release from a tilt** (three runs per law). The pendulum was held against a gauge and ENABLE switched on as it was let go. It read 5.3–11.9° at the release, not 5°, probably because the pendulum moved off the gauge before the controller took over. Each run is reported with its own start. Ranges over the three runs:
+
+| Metric | PID | Pole placement | LQR |
+|---|---|---|---|
+| Start | 6.2–11.9° | 5.3–11.8° | 5.6–10.5° |
+| Maximum deviation | 7.8–11.9° | 8.7–12.8° | 6.7–11.8° |
+| Rise time (90 % to 10 %) | 0.045–0.080 s | 0.035–0.110 s | 0.040–0.060 s |
+| Settling into the chatter | 0.03–0.54 s | 0.03–0.45 s | 0–0.27 s |
+| rms from 1 s to 5 s | 3.1–3.4° | 2.9–3.0° | 2.7–2.9° |
+| IAE, 5 s | 13.5–14.6 deg·s | 13.1–13.3 deg·s | 11.5–13.6 deg·s |
+| Arm movement | 22–25° | 27–47° | 24–51° |
+| Voltage: peak, rms | 10 V, 7.4–7.5 V | 10 V, 7.1–7.3 V | 10 V, 7.1–7.3 V |
+
+Read with care:
+- **Every release was caught**, and the pendulum was back in its chatter within 0.55 s, against 0.25–0.40 s to ±1° in simulation (section 9.2).
+- **Overshoot (51–115 %) and peak time are not meaningful here.** The first chatter swing after the catch is about as large as the start, so the numbers measure the chatter, not the response. The same holds for the IAE: about 12 deg·s of the 5-second total is the chatter itself (3° rms for 5 s), against 1.0–1.2 deg·s in simulation.
+- **LQR did slightly best** (lowest IAE, rms and settling), but the differences are within the spread of the runs.
+
+![Releases on the rig](figures/final-release.png)
+
+**Pushes** (one run per law, 4–5 taps about 5 s apart):
+
+| Law | Taps | Peak lean | Settling into the chatter | Arm movement |
+|---|---|---|---|---|
+| PID | 5 | 7.1–8.7° | 0–0.11 s | 20–46° |
+| Pole placement | 4 | 7.1–8.5° | 0–0.01 s | 24–30° |
+| LQR | 5 | 6.2–9.8° | 0–0.19 s | 18–55° |
+
+- **All three rejected every tap** and were back in the chatter within 0.2 s, but the taps were gentle: their peak lean is only 1–2° above the holding level.
+- **Harder taps**, in three earlier push runs of the same session, knocked the pendulum over with each law. The largest lean recovered from, in a release or a push, was **12.8°**. These runs are kept in `data/` and not used in the table.
+- The pushes, like the holds, rank the laws by the arm, not by the pendulum: **pole placement** moved the arm least (24–30°) and recovered fastest.
+
+![Pushes on the rig](figures/final-push.png)
+
+**The observer was not compared on the same day.** The session went to the graded tests and the video. The observer's rig results remain those of 30 November (section 6.7).
 
 ## 10. Simulation against experiment
 
@@ -639,7 +688,7 @@ The play measured by hand at the arm was about 2°; the closed-loop behaviour fi
 **Limits of this analysis:**
 - the pendulum sensor's own lag was not measured;
 - the arm friction was fitted without the chatter;
-- the rig data are from one day.
+- the hold ladder uses the rig data of 28 November; the holds of 15 December agree within 0.2° and 0.2 V (section 9.5).
 
 ![Step](figures/fp92-step.png)
 
@@ -648,7 +697,7 @@ The play measured by hand at the arm was about 2°; the closed-loop behaviour fi
 The rig's performance is limited by the gear play, not by the choice of law. That is why:
 - the three laws chatter alike;
 - the rig needs gentler gains than the design (section 6.6);
-- the observer, which looks past the play, cut the voltage most in the runs so far (section 6.7; the same-day comparison is still to come).
+- the observer, which looks past the play, cut the voltage most in the runs so far (section 6.7; not yet compared on the same day).
 
 A gearbox without play, or an encoder on the arm itself, would bring the rig close to the design model.
 
@@ -664,7 +713,12 @@ A gearbox without play, or an encoder on the arm itself, would bring the rig clo
 
 **The gap:** the main difference between simulation and the rig is the gearbox play. The model reproduces it once the play is added.
 
-**Still open:** *[to be completed: the same-day observer comparison, the release and push results, the remaining limits]*
+**On the rig:** all three laws caught every release from up to 12° and rejected every tap, returning to their chatter within about half a second. The chatter (3° rms, about 11 Hz) is the same for all three laws and on both test days, so the rig cannot separate the laws by their balance. It separates them by the arm.
+
+**Still open:**
+- the observer, which cut the voltage from 7.3 V to about 1 V on the rig, was not compared with the filter on the same day;
+- the arm's slow wander is only partly explained by the model (section 10.2);
+- the remedy for the chatter is mechanical: a gearbox without play, or an encoder on the arm itself.
 
 ## 12. Contribution of each team member
 
