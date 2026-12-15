@@ -28,3 +28,7 @@ Runs of the hardware harness are saved with `saveHardwareRun` and read back with
 | `2026-11-30_poleplacement_tripburst_run1.mat`, `run2` | Missed reads counted at each step. Run 2 trips at 75.9 s on 6 missed reads in 60 ms | FP-74 |
 | `2026-11-30_poleplacement_motoron_run1.mat` | 55 s of balancing, 2 missed reads. With tripburst: all 13 missed reads with the motor live came at PWM byte +8 | FP-74 |
 | `2026-11-30_none_armsweep_run1.mat`, `none_readA`, `readB`, `readC` | Motor off: arm and pendulum turned by hand, and at rest; no missed read | FP-74 |
+| `2026-12-15_<law>_hold_<PID/PP/LQR>_run1.mat` (3 files) | Final session, filter build, MAX VOLTAGE 11 V: runs of 37–74 s, one per law. The PID run falls once; the longest stretch is used | `analysis/finalSession.m` (FP-93) |
+| `2026-12-15_<law>_release_<PID/PP/LQR>_<1-3>_run1.mat` (9 files) | Release from a tilt against a gauge, ENABLE switched on at the release; the pendulum read 5–12° at the release | `analysis/finalSession.m` (FP-93) |
+| `2026-12-15_pid_Push_PID_run3.mat`, `poleplacement_Push_PP_run2`, `lqr_Push_LQR_run2` | Pushes: 4–5 gentle taps about 5 s apart, no fall | `analysis/finalSession.m` (FP-93) |
+| `2026-12-15_pid_PUSH_PID_run1.mat`, `poleplacement_PUSH_PP_run1`, `lqr_PUSH_LQR_run1`, `pid_Push_PID_run2` | **Not used.** First push tries: too short (PID run 1) or taps hard enough to knock the pendulum over | report section 9.5 |
