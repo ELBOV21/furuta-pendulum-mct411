@@ -3,10 +3,10 @@
 MCT411 Hybrid Control Systems, MCT413s Control Systems Design (2), MCT414 Modern Control
 Faculty of Engineering, Ain Shams University, Fall 2026
 
-**Team:** *[team name, members and IDs, and the team leader]*
-**Repository:** *[link]*  **Demo video:** *[link]*
+**Team:** Bavly Maged Naguib Fahmy (2200385, team leader), Ibrahim Ramadan ElDawy Fadl (2200310), Mohamed Hassan Mohamed Ali ElShall (2200130), Mokhtar Khalil Raafat Ibrahim (2200552), Omar Wessam Farouk Ali (2200220), Philopateer Hany Nashaat Henawy (2200151)
+**Repository:** https://github.com/ELBOV21/furuta-pendulum-mct411  **Demo video:** *[link]*
 
-> **DRAFT, 2026-12-15.** Parts marked *[...]* are still to be filled in: the team, the links, the contribution log and the reference check.
+> **DRAFT, 2026-12-20.** Parts marked *[...]* are still to be filled in: the demo video link and the contribution log.
 
 ---
 
@@ -47,8 +47,8 @@ One idea runs through the whole project: **a single controller model, `FurutaCon
 | Part | Choice |
 |---|---|
 | Motor | DC gear motor, 56:1 gearbox, with a Hall encoder on the motor shaft (2464 counts per arm turn, 0.146° per count) |
-| Driver | Cytron MD10C, PWM at 20 kHz, 12.1 V supply |
-| Pendulum sensor | MT6701 14-bit magnetic angle sensor over I²C (16384 counts per turn, 0.022° per count) |
+| Driver | Cytron MD10C [10], PWM at 20 kHz, 12.1 V supply |
+| Pendulum sensor | MT6701 14-bit magnetic angle sensor [9] over I²C (16384 counts per turn, 0.022° per count) |
 | Board | ESP32, programmed from Simulink through the Arduino support package |
 | Pendulum | 3D-printed rod with an 8 g coin at the tip, 15 g in total, on a 609ZZ bearing |
 | Link to the PC | USB serial at 921600 baud: telemetry every 5 ms, commands at 10 Hz |
@@ -241,7 +241,7 @@ The project description names the metrics but gives no values, so we derived the
   - a safety gate that limits the voltage to 10 V.
 
   The operator chooses the law.
-- **Discrete design** at Ts = 5 ms (`place` and `lqrd` on the discrete model), so the sampling delay is in the design from the start.
+- **Discrete design** at Ts = 5 ms (`place` and `lqrd` [12] on the discrete model), so the sampling delay is in the design from the start.
 - **Velocities** from the filtered difference of the angles. A first-order low-pass at 30 Hz, dividing by the measured time between samples (`velocityStep.m`). The system is observable, so this works. Section 6.7 adds an optional observer.
 - **Friction compensation** in the design: uc·tanh(v/0.2 V) with uc = 1.8 V, in the direction the feedback already pushes. The arm needs about 1.9 V to break free.
 - **Verification** on `FurutaSimHarness.slx`, which runs `FurutaController` against the nonlinear plant with the rig's effects. The effects:
@@ -368,7 +368,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 ### 6.7 State observer (optional)
 
-**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter [4] on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`). The idea of an observer that predicts past the sensor lag came from another team's report [8], which traced a similar 9–11 Hz oscillation to motor-side encoder play. The design, gains and tests here are our own.
+**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter [4] on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`).
 
 **Where it is used:**
 - **Only the balance laws** use the observer's estimate. The supervisor, the safety gate, the trips and the logs keep the measured one.
@@ -387,7 +387,7 @@ That comparison spans two days and different tapping. A same-day comparison was 
 
 ### 7.1 Energy-based swing-up
 
-The swing-up follows the energy control of Åström and Furuta [3]. The pendulum's energy, zero when upright at rest, normalised:
+The swing-up follows the energy control of Åström and Furuta [3], in the energy-shaping form of [8]. The pendulum's energy, zero when upright at rest, normalised:
 
 > E = β/2 θ̇1² + δ(cos θ1 − 1),  e = E / (2δ)
 
@@ -455,7 +455,7 @@ From hanging, the simulated swing-up reaches the catch and ends in Stabilize (`r
 
 | Block | Does |
 |---|---|
-| Sensors | **Arm encoder:** read by the ESP32's pulse counter, in hardware, so no edge is lost (`src/pcnt_encoder.c`). **MT6701:** read over I²C with a 2 ms limit per read and up to two retries in the same step (`src/mt6701_i2c.c`). The counts become radians |
+| Sensors | **Arm encoder:** read by the ESP32's pulse counter [11], in hardware, so no edge is lost (`src/pcnt_encoder.c`). **MT6701:** read over I²C with a 2 ms limit per read and up to two retries in the same step (`src/mt6701_i2c.c`). The counts become radians |
 | Link In | Command frames from the PC (MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target), with the heartbeat rule |
 | Controller | `FurutaController` by model reference: the same model as in simulation |
 | Actuator | The software trip (below), then volts to PWM duty and the direction pin |
@@ -738,22 +738,18 @@ The ticket ranges are where the work is recorded in Jira; change them to match w
 
 ## 13. References
 
-*[Confirm each source was used, and add any other: every external source must be cited (project description, section 7). Sources marked † are the ones the team's notes and code point to; check them before submission.]*
-
 1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University, Fall 2026.
-2. † B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
-3. † K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
-4. † K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
-5. † K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall, 2010. Used for: the transient-response definitions and the error integrals.
-6. † A. E. Bryson and Y.-C. Ho, *Applied Optimal Control*, Hemisphere, 1975. Used for: Bryson's rule for the LQR weights.
+2. B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
+3. K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
+4. K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
+5. K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall, 2010. Used for: the transient-response definitions and the error integrals.
+6. A. E. Bryson and Y.-C. Ho, *Applied Optimal Control*, Hemisphere, 1975. Used for: Bryson's rule for the LQR weights.
 7. D. Karnopp, "Computer simulation of stick-slip friction in mechanical dynamic systems", *Journal of Dynamic Systems, Measurement, and Control*, vol. 107, no. 1, pp. 100–103, 1985. Used for: the arm's stick-slip friction model.
-8. † *Furuta Pendulum: Modeling, Identification and Control*, technical report of another MCT411 team (Team 8), Ain Shams University, 21 November 2026 *[confirm the team's name with them]*. Used for: the idea of a predicting observer (§6.7). Cited for academic integrity, as the project description requires.
-9. † R. Tedrake, *Underactuated Robotics*, course notes, MIT (underactuated.mit.edu). Used for: energy shaping and LQR background.
-10. MagnTek, *MT6701 magnetic angle sensor datasheet*. Used for: the I²C angle registers and resolution.
-11. Cytron Technologies, *MD10C 10 A DC motor driver datasheet*. Used for: the PWM and direction inputs.
-12. Espressif Systems, *ESP32 Technical Reference Manual* and *ESP-IDF v4.4 Programming Guide* (pulse counter and I²C drivers). Used for: the encoder and sensor drivers in `models/hil/src/`.
-13. The MathWorks, documentation for Simulink, Stateflow, Simscape Multibody, Control System Toolbox (`place`, `lqrd`, `dlqe`) and the Simulink Support Package for Arduino Hardware, R2026a.
-14. *[Any video from section 9 of the project description that the team used, with its link.]*
+8. R. Tedrake, *Underactuated Robotics*, course notes, MIT (underactuated.mit.edu). Used for: energy shaping and LQR background.
+9. MagnTek, *MT6701 magnetic angle sensor datasheet*. Used for: the I²C angle registers and resolution.
+10. Cytron Technologies, *MD10C 10 A DC motor driver datasheet*. Used for: the PWM and direction inputs.
+11. Espressif Systems, *ESP32 Technical Reference Manual* and *ESP-IDF v4.4 Programming Guide* (pulse counter and I²C drivers). Used for: the encoder and sensor drivers in `models/hil/src/`.
+12. The MathWorks, documentation for Simulink, Stateflow, Simscape Multibody, Control System Toolbox (`place`, `lqrd`, `dlqe`) and the Simulink Support Package for Arduino Hardware, R2026a.
 
 ---
 

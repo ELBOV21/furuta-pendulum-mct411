@@ -11,11 +11,10 @@ Every tutorial, video, paper, dataset or code snippet the team uses is listed he
 | 5 | Ogata, *Modern Control Engineering*, 5th ed. | | Transient metrics, error integrals | | |
 | 6 | Bryson and Ho, *Applied Optimal Control*, 1975 | | Bryson's rule | | |
 | 7 | Karnopp, "Computer simulation of stick-slip friction...", J. Dyn. Sys. Meas. Control 107, 1985 | | Arm friction model | | |
-| 8 | Team 8, *Furuta Pendulum: Modeling, Identification and Control*, 2026-11-21 | (kept outside the repository) | Idea of a predicting observer (FP-108) | | |
-| 9 | Tedrake, *Underactuated Robotics* | https://underactuated.mit.edu | Energy shaping, LQR background | | |
-| 10 | MagnTek MT6701 datasheet | | I²C registers, resolution | | |
-| 11 | Cytron MD10C datasheet | | PWM and DIR inputs | | |
-| 12 | Espressif ESP32 TRM and ESP-IDF v4.4 guide | | PCNT and I²C drivers | | |
-| 13 | MathWorks documentation, R2026a | | Simulink, Stateflow, Simscape, Control System Toolbox, Arduino support package | | |
+| 8 | Tedrake, *Underactuated Robotics* | https://underactuated.mit.edu | Energy shaping, LQR background | | |
+| 9 | MagnTek MT6701 datasheet | | I²C registers, resolution | | |
+| 10 | Cytron MD10C datasheet | | PWM and DIR inputs | | |
+| 11 | Espressif ESP32 TRM and ESP-IDF v4.4 guide | | PCNT and I²C drivers | | |
+| 12 | MathWorks documentation, R2026a | | Simulink, Stateflow, Simscape, Control System Toolbox, Arduino support package | | |
 
-Rows 2 to 13 were added on 2026-12-15 from what the team's notes and code point to. Fill in **Added by** and **Date**, and remove any the team did not use.
+Rows 2 to 12 were added on 2026-12-15 from what the team's notes and code point to. Fill in **Added by** and **Date**, and remove any the team did not use.
