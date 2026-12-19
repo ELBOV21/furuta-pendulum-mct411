@@ -10,12 +10,14 @@ Each member's contribution is a mandatory section of the technical report (spec 
 
 | Role | Name | Student ID | GitHub user | Main areas |
 |---|---|---|---|---|
-| A | | | | |
-| B | | | | |
-| C | | | | |
-| D | | | | |
-| E | | | | |
-| F | | | | |
+| Lead | Bavly Maged Naguib Fahmy | 2200385 | ELBOV21 | system integration, hybrid control (Stateflow), energy swing-up, Kalman observer |
+| | Omar Wessam Farouk Ali | 2200220 | | modelling (Euler–Lagrange), stability analysis, simulation against experiment (backlash ladder) |
+| | Mokhtar Khalil Raafat Ibrahim | 2200552 | | two-loop PID, pole placement, controller comparison |
+| | Ibrahim Ramadan ElDawy Fadl | 2200310 | | LQR, six-layer safety architecture |
+| | Mohamed Hassan Mohamed Ali ElShall | 2200130 | | hardware assembly, wiring and drivers, parameter identification |
+| | Philopateer Hany Nashaat Henawy | 2200151 | | Simscape Multibody plant, live dashboard, 3D digital twin, demo video |
+
+The report's section 12 gives each member's tickets.
 
 ## Weekly log
 

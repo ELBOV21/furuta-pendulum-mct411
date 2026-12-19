@@ -6,7 +6,7 @@ Faculty of Engineering, Ain Shams University, Fall 2026
 **Team:** Bavly Maged Naguib Fahmy (2200385, team leader), Ibrahim Ramadan ElDawy Fadl (2200310), Mohamed Hassan Mohamed Ali ElShall (2200130), Mokhtar Khalil Raafat Ibrahim (2200552), Omar Wessam Farouk Ali (2200220), Philopateer Hany Nashaat Henawy (2200151)
 **Repository:** https://github.com/ELBOV21/furuta-pendulum-mct411  **Demo video:** *[link]*
 
-> **DRAFT, 2026-12-20.** Parts marked *[...]* are still to be filled in: the demo video link and the contribution log.
+> **DRAFT, 2026-12-20.** Still to be filled in: the demo video link.
 
 ---
 
@@ -722,19 +722,16 @@ A gearbox without play, or an encoder on the arm itself, would bring the rig clo
 
 ## 12. Contribution of each team member
 
-*[Required: the rubric gives 0 for this item without it. Put each member's name against the areas they did, using `docs/CONTRIBUTIONS.md`, the Jira assignees and the git history. Add hardware and meeting work that has no commit. Then delete this note.]*
-
 | Member (ID) | Role | Work areas | Jira tickets |
 |---|---|---|---|
-| *[name]* | Team lead, integration | repository, Jira, merging, the rig sessions | FP-1–4, FP-11–12 |
-| *[name]* | Modelling and stability | derivation, the two plants, validation, linearisation, stability, controllability and observability | FP-32–38, FP-41–43 |
-| *[name]* | PID and pole placement | requirements, PID, pole placement, their rig tuning | FP-44, FP-47–48, FP-75–76 |
-| *[name]* | LQR and hybrid control | LQR, swing-up, Stateflow supervisor, its tests | FP-49, FP-63–68 |
-| *[name]* | Hardware | build, wiring, identification, the board model, the safety trips | FP-53–61, FP-69–74 |
-| *[name]* | Dashboard and twin | the rig console, the link, the twin and its ghost | FP-78–83 |
-| *[name]* | Testing and documentation | benchmark protocol and metrics, simulation against experiment, observer, report, video | FP-86–92, FP-108, FP-93–106 |
+| Bavly Maged Naguib Fahmy (2200385), team leader | System integration, hybrid control | repository and Jira; controller interface and simulation harness; hardware harness, telemetry link and the rig sessions; energy swing-up law and its tuning on the rig; the Stateflow supervisor and its transition tests; the Kalman observer | FP-1–4, FP-11–12, FP-45–46, FP-63–64, FP-66–68, FP-69–73, FP-79–80, FP-107, FP-108 |
+| Omar Wessam Farouk Ali (2200220) | Modelling and stability | Euler–Lagrange derivation, the analytic plant, open-loop validation; linearisation, equilibria and stability; controllability and observability; simulation against experiment and the backlash ladder | FP-32–36, FP-38, FP-41–43, FP-92 |
+| Mokhtar Khalil Raafat Ibrahim (2200552) | PID, pole placement, comparison | two-loop PID and pole placement, in simulation and on the rig; the comparison of the three controllers in simulation and on hardware | FP-47–48, FP-50, FP-75–76, FP-89, FP-91 |
+| Ibrahim Ramadan ElDawy Fadl (2200310) | LQR and safety | LQR design and the first balance on the rig; the six-layer safety architecture of §8.2 (voltage clamp, the four trips, SafeStop, heartbeat, STOP button, 12 V emergency switch) | FP-49, FP-60, FP-74 |
+| Mohamed Hassan Mohamed Ali ElShall (2200130) | Hardware and identification | board, motor and driver selection; mechanical assembly; wiring and the driver; parameter identification and the updated parameter file | FP-54–59, FP-61–62 |
+| Philopateer Hany Nashaat Henawy (2200151) | Simscape plant, dashboard, twin, video | Simscape Multibody plant; the live dashboard and its controls; the 3D digital twin driven from live data; the demo video | FP-37, FP-81–85, FP-103–104 |
 
-The ticket ranges are where the work is recorded in Jira; change them to match who actually did each ticket.
+The report was written together, each member drafting the sections of their own work (FP-94–102).
 
 ## 13. References
 
