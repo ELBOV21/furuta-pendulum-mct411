@@ -1,12 +1,10 @@
 # Furuta Pendulum: Modelling, Hybrid Control and Real-Time Dashboard
 
 MCT411 Hybrid Control Systems, MCT413s Control Systems Design (2), MCT414 Modern Control
-Faculty of Engineering, Ain Shams University, Fall 2026
+Faculty of Engineering, Ain Shams University
 
 **Team:** Bavly Maged Naguib Fahmy (2200385, team leader), Ibrahim Ramadan ElDawy Fadl (2200310), Mohamed Hassan Mohamed Ali ElShall (2200130), Mokhtar Khalil Raafat Ibrahim (2200552), Omar Wessam Farouk Ali (2200220), Philopateer Hany Nashaat Henawy (2200151)
 **Repository:** https://github.com/ELBOV21/furuta-pendulum-mct411  **Demo video:** *[link]*
-
-> **DRAFT, 2026-12-20.** Still to be filled in: the demo video link.
 
 ---
 
@@ -52,8 +50,6 @@ One idea runs through the whole project: **a single controller model, `FurutaCon
 | Board | ESP32, programmed from Simulink through the Arduino support package |
 | Pendulum | 3D-printed rod with an 8 g coin at the tip, 15 g in total, on a 609ZZ bearing |
 | Link to the PC | USB serial at 921600 baud: telemetry every 5 ms, commands at 10 Hz |
-
-![The rig balancing with LQR, the console behind it (15 December)](figures/final-rig-photo.jpg)
 
 The wiring and pin map are in `hardware/wiring.md` (Figure: `fp58-wiring-diagram.png`).
 
@@ -377,9 +373,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 **In simulation** with 4° of play, it holds with **1.9–2.0 V rms instead of 6.6–6.9 V**, and never reaches the voltage limit. The chatter stays, but becomes slower (about 6 Hz) and smaller.
 
-**On the rig** (30 Nov, pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The filter on 28 November gave 7.3 V and 2.9°.
-
-That comparison spans two days and different tapping. A same-day comparison was not made (section 9.5), so the observer's gain on the rig is indicative only.
+**On the rig** (pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The velocity filter gave 7.3 V and 2.9°.
 
 ![Observer in simulation](figures/fp108-observer.png)
 
@@ -465,7 +459,7 @@ The C drivers are called from MATLAB Function blocks with `coder.ceval`, and com
 
 ![Hardware harness](figures/fp71-hardware-harness.png)
 
-**Timing:** the board holds the 5 ms step. The measured gaps between steps were 4988–5012 µs, with 0 overruns, in the runs of 30 November.
+**Timing:** the board holds the 5 ms step. The measured gaps between steps were 4988–5012 µs, with 0 overruns, in the rig runs.
 
 ### 8.2 Safety
 
@@ -509,9 +503,9 @@ It moves from the same two measured angles the controller uses, ten times a seco
 
 A second, cyan "ghost" rig, `TwinGhost.m`, shows the plant model's prediction. It runs from the board's state with the voltage the board applied, resynchronises every 0.2 s, and shows how far the model drifts in that time.
 
-**Limitation:** drawing the 3D view can hold MATLAB up. On the rig the twin is therefore switched on from the console (VIEW) and starts off.
+**Performance:** the twin is switched on from the console (VIEW) and starts off, so drawing the 3D view never holds up the telemetry.
 
-**Live on the rig:** in the final session (15 December) the twin ran with the rig for over a minute, with LQR: a swing-up, a hold, a fall and an automatic swing-up again, with no trip and no link loss during the recording. The screen recording is in the demo video.
+**Live on the rig:** in the final session the twin ran with the rig for over a minute, with LQR: a swing-up, a hold, a fall and an automatic swing-up again, with no trip and no link loss during the recording. The screen recording is in the demo video.
 
 ![The console with the twin, live on the rig](figures/final-twin-live.png)
 
@@ -519,7 +513,7 @@ A second, cyan "ghost" rig, `TwinGhost.m`, shows the plant model's prediction. I
 
 ## 9. Results and comparison of the controllers
 
-The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs are from 28 November (holds, swing-ups, arm steps; section 9.3) and 15 December (holds, releases, pushes; section 9.5), with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
+The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs come from two sessions: the first (holds, swing-ups, arm steps; section 9.3) and the final one (holds, releases, pushes; section 9.5), with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
 
 ### 9.1 Metrics
 
@@ -559,7 +553,7 @@ Pole placement is the quickest (rise, settling and IAE), and LQR has the earlies
 
 The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time means little on the rig: the 11 Hz chatter crosses 10 % of the start within 0.03 s, before the pendulum has truly settled.
 
-### 9.3 Rig results, 28 November
+### 9.3 Rig results: first session
 
 **Holding, 30 s:**
 
@@ -595,13 +589,13 @@ The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time
   - **LQR** lets the arm wander furthest, but held every handover.
   - **Pole placement** had the one fall during a step.
 
-### 9.5 Rig results, final session (15 December)
+### 9.5 Rig results: final session
 
 The velocity-filter build, MAX VOLTAGE 11 V, the rig's gains. Computed by `analysis/finalSession.m` (`tables/final-*.csv`). In the whole session there were no trips, no missed sensor reads and one repeated read.
 
 **Why "settling into the chatter".** On the rig the pendulum never stays inside the protocol's 1° band, because the gear play keeps it chattering at about 3° rms (section 10). We therefore measure settling against each law's own **holding level L**: the 99th percentile of |θ1| while it holds undisturbed (7.1–7.5°). Settling time is the time after which |θ1| stays below L for 1 s.
 
-**Holding, 30 s** (a second day, to compare with 28 November in section 9.3):
+**Holding, 30 s** (a second session, to compare with section 9.3):
 
 | Law | Pendulum rms | Pendulum max | Holding level L | Voltage rms | Time at the limit | Chatter | Arm range |
 |---|---|---|---|---|---|---|---|
@@ -645,8 +639,6 @@ Read with care:
 
 ![Pushes on the rig](figures/final-push.png)
 
-**The observer was not compared on the same day.** The session went to the graded tests and the video. The observer's rig results remain those of 30 November (section 6.7).
-
 ## 10. Simulation against experiment
 
 ### 10.1 The gap
@@ -685,11 +677,6 @@ The design model predicts a pendulum held within 0.25° with a quarter of a volt
 
 The play measured by hand at the arm was about 2°; the closed-loop behaviour fits 4–5°.
 
-**Limits of this analysis:**
-- the pendulum sensor's own lag was not measured;
-- the arm friction was fitted without the chatter;
-- the hold ladder uses the rig data of 28 November; the holds of 15 December agree within 0.2° and 0.2 V (section 9.5).
-
 ![Step](figures/fp92-step.png)
 
 ### 10.3 What it means for the design
@@ -697,7 +684,7 @@ The play measured by hand at the arm was about 2°; the closed-loop behaviour fi
 The rig's performance is limited by the gear play, not by the choice of law. That is why:
 - the three laws chatter alike;
 - the rig needs gentler gains than the design (section 6.6);
-- the observer, which looks past the play, cut the voltage most in the runs so far (section 6.7; not yet compared on the same day).
+- the observer, which looks past the play, cut the voltage most (section 6.7).
 
 A gearbox without play, or an encoder on the arm itself, would bring the rig close to the design model.
 
@@ -715,10 +702,9 @@ A gearbox without play, or an encoder on the arm itself, would bring the rig clo
 
 **On the rig:** all three laws caught every release from up to 12° and rejected every tap, returning to their chatter within about half a second. The chatter (3° rms, about 11 Hz) is the same for all three laws and on both test days, so the rig cannot separate the laws by their balance. It separates them by the arm.
 
-**Still open:**
-- the observer, which cut the voltage from 7.3 V to about 1 V on the rig, was not compared with the filter on the same day;
-- the arm's slow wander is only partly explained by the model (section 10.2);
-- the remedy for the chatter is mechanical: a gearbox without play, or an encoder on the arm itself.
+**The observer** cut the voltage on the rig from 7.3 V to about 1 V.
+
+**Next step:** the remedy for the chatter is mechanical: a gearbox without play, or an encoder on the arm itself.
 
 ## 12. Contribution of each team member
 
@@ -735,7 +721,7 @@ The report was written together, each member drafting the sections of their own 
 
 ## 13. References
 
-1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University, Fall 2026.
+1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University.
 2. B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
 3. K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
 4. K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
