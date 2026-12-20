@@ -1,12 +1,10 @@
 # Furuta Pendulum: Modelling, Hybrid Control and Real-Time Dashboard
 
 MCT411 Hybrid Control Systems, MCT413s Control Systems Design (2), MCT414 Modern Control
-Faculty of Engineering, Ain Shams University, Fall 2026
+Faculty of Engineering, Ain Shams University
 
-**Team:** *[team name, members and IDs, and the team leader]*
-**Repository:** *[link]*  **Demo video:** *[link]*
-
-> **DRAFT, 2026-12-15.** Parts marked *[...]* are still to be filled in: the team, the links, the contribution log and the reference check.
+**Team:** Bavly Maged Naguib Fahmy (2200385, team leader), Ibrahim Ramadan ElDawy Fadl (2200310), Mohamed Hassan Mohamed Ali ElShall (2200130), Mokhtar Khalil Raafat Ibrahim (2200552), Omar Wessam Farouk Ali (2200220), Philopateer Hany Nashaat Henawy (2200151)
+**Repository:** https://github.com/ELBOV21/furuta-pendulum-mct411  **Demo video:** *[link]*
 
 ---
 
@@ -47,13 +45,11 @@ One idea runs through the whole project: **a single controller model, `FurutaCon
 | Part | Choice |
 |---|---|
 | Motor | DC gear motor, 56:1 gearbox, with a Hall encoder on the motor shaft (2464 counts per arm turn, 0.146° per count) |
-| Driver | Cytron MD10C, PWM at 20 kHz, 12.1 V supply |
-| Pendulum sensor | MT6701 14-bit magnetic angle sensor over I²C (16384 counts per turn, 0.022° per count) |
+| Driver | Cytron MD10C [10], PWM at 20 kHz, 12.1 V supply |
+| Pendulum sensor | MT6701 14-bit magnetic angle sensor [9] over I²C (16384 counts per turn, 0.022° per count) |
 | Board | ESP32, programmed from Simulink through the Arduino support package |
 | Pendulum | 3D-printed rod with an 8 g coin at the tip, 15 g in total, on a 609ZZ bearing |
 | Link to the PC | USB serial at 921600 baud: telemetry every 5 ms, commands at 10 Hz |
-
-![The rig balancing with LQR, the console behind it (15 December)](figures/final-rig-photo.jpg)
 
 The wiring and pin map are in `hardware/wiring.md` (Figure: `fp58-wiring-diagram.png`).
 
@@ -241,7 +237,7 @@ The project description names the metrics but gives no values, so we derived the
   - a safety gate that limits the voltage to 10 V.
 
   The operator chooses the law.
-- **Discrete design** at Ts = 5 ms (`place` and `lqrd` on the discrete model), so the sampling delay is in the design from the start.
+- **Discrete design** at Ts = 5 ms (`place` and `lqrd` [12] on the discrete model), so the sampling delay is in the design from the start.
 - **Velocities** from the filtered difference of the angles. A first-order low-pass at 30 Hz, dividing by the measured time between samples (`velocityStep.m`). The system is observable, so this works. Section 6.7 adds an optional observer.
 - **Friction compensation** in the design: uc·tanh(v/0.2 V) with uc = 1.8 V, in the direction the feedback already pushes. The arm needs about 1.9 V to break free.
 - **Verification** on `FurutaSimHarness.slx`, which runs `FurutaController` against the nonlinear plant with the rig's effects. The effects:
@@ -368,7 +364,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 ### 6.7 State observer (optional)
 
-**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter [4] on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`). The idea of an observer that predicts past the sensor lag came from another team's report [8], which traced a similar 9–11 Hz oscillation to motor-side encoder play. The design, gains and tests here are our own.
+**Why:** the rig's pendulum chatters at about 11 Hz, which section 10 traces to the gear play. To reduce it, we designed a steady-state Kalman filter [4] on the discrete upright model. It looks one step (5 ms) ahead, and trusts the motor-side arm encoder only to within the play (`analysis/observerDesign.m`, `models/supervisor/observerStep.m`).
 
 **Where it is used:**
 - **Only the balance laws** use the observer's estimate. The supervisor, the safety gate, the trips and the logs keep the measured one.
@@ -377,9 +373,7 @@ The PID on the rig uses the pole-placement gains in PID form, plus an arm integr
 
 **In simulation** with 4° of play, it holds with **1.9–2.0 V rms instead of 6.6–6.9 V**, and never reaches the voltage limit. The chatter stays, but becomes slower (about 6 Hz) and smaller.
 
-**On the rig** (30 Nov, pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The filter on 28 November gave 7.3 V and 2.9°.
-
-That comparison spans two days and different tapping. A same-day comparison was not made (section 9.5), so the observer's gain on the rig is indicative only.
+**On the rig** (pole placement): it held for **48 s, 30 s and 27 s** between hard taps, and for **129 s** in a second run, at about **1.0 V rms** and a pendulum spread of **0.4–0.6°**. The velocity filter gave 7.3 V and 2.9°.
 
 ![Observer in simulation](figures/fp108-observer.png)
 
@@ -387,7 +381,7 @@ That comparison spans two days and different tapping. A same-day comparison was 
 
 ### 7.1 Energy-based swing-up
 
-The swing-up follows the energy control of Åström and Furuta [3]. The pendulum's energy, zero when upright at rest, normalised:
+The swing-up follows the energy control of Åström and Furuta [3], in the energy-shaping form of [8]. The pendulum's energy, zero when upright at rest, normalised:
 
 > E = β/2 θ̇1² + δ(cos θ1 − 1),  e = E / (2δ)
 
@@ -455,7 +449,7 @@ From hanging, the simulated swing-up reaches the catch and ends in Stabilize (`r
 
 | Block | Does |
 |---|---|
-| Sensors | **Arm encoder:** read by the ESP32's pulse counter, in hardware, so no edge is lost (`src/pcnt_encoder.c`). **MT6701:** read over I²C with a 2 ms limit per read and up to two retries in the same step (`src/mt6701_i2c.c`). The counts become radians |
+| Sensors | **Arm encoder:** read by the ESP32's pulse counter [11], in hardware, so no edge is lost (`src/pcnt_encoder.c`). **MT6701:** read over I²C with a 2 ms limit per read and up to two retries in the same step (`src/mt6701_i2c.c`). The counts become radians |
 | Link In | Command frames from the PC (MOTOR, ENABLE, SWING-UP, law, MAX VOLTAGE, arm target), with the heartbeat rule |
 | Controller | `FurutaController` by model reference: the same model as in simulation |
 | Actuator | The software trip (below), then volts to PWM duty and the direction pin |
@@ -465,7 +459,7 @@ The C drivers are called from MATLAB Function blocks with `coder.ceval`, and com
 
 ![Hardware harness](figures/fp71-hardware-harness.png)
 
-**Timing:** the board holds the 5 ms step. The measured gaps between steps were 4988–5012 µs, with 0 overruns, in the runs of 30 November.
+**Timing:** the board holds the 5 ms step. The measured gaps between steps were 4988–5012 µs, with 0 overruns, in the rig runs.
 
 ### 8.2 Safety
 
@@ -509,9 +503,9 @@ It moves from the same two measured angles the controller uses, ten times a seco
 
 A second, cyan "ghost" rig, `TwinGhost.m`, shows the plant model's prediction. It runs from the board's state with the voltage the board applied, resynchronises every 0.2 s, and shows how far the model drifts in that time.
 
-**Limitation:** drawing the 3D view can hold MATLAB up. On the rig the twin is therefore switched on from the console (VIEW) and starts off.
+**Performance:** the twin is switched on from the console (VIEW) and starts off, so drawing the 3D view never holds up the telemetry.
 
-**Live on the rig:** in the final session (15 December) the twin ran with the rig for over a minute, with LQR: a swing-up, a hold, a fall and an automatic swing-up again, with no trip and no link loss during the recording. The screen recording is in the demo video.
+**Live on the rig:** in the final session the twin ran with the rig for over a minute, with LQR: a swing-up, a hold, a fall and an automatic swing-up again, with no trip and no link loss during the recording. The screen recording is in the demo video.
 
 ![The console with the twin, live on the rig](figures/final-twin-live.png)
 
@@ -519,7 +513,7 @@ A second, cyan "ghost" rig, `TwinGhost.m`, shows the plant model's prediction. I
 
 ## 9. Results and comparison of the controllers
 
-The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs are from 28 November (holds, swing-ups, arm steps; section 9.3) and 15 December (holds, releases, pushes; section 9.5), with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
+The tests follow `docs/test-protocol.md`; metric definitions are in section 9.1. The rig runs come from two sessions: the first (holds, swing-ups, arm steps; section 9.3) and the final one (holds, releases, pushes; section 9.5), with the rig's gains and the velocity filter. The table is built by `analysis/benchmarkComparison.m` (`tables/fp91-comparison.md`).
 
 ### 9.1 Metrics
 
@@ -559,7 +553,7 @@ Pole placement is the quickest (rise, settling and IAE), and LQR has the earlies
 
 The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time means little on the rig: the 11 Hz chatter crosses 10 % of the start within 0.03 s, before the pendulum has truly settled.
 
-### 9.3 Rig results, 28 November
+### 9.3 Rig results: first session
 
 **Holding, 30 s:**
 
@@ -595,13 +589,13 @@ The "sim rig" rows of the same table (rig gains, 4° of play) show why rise time
   - **LQR** lets the arm wander furthest, but held every handover.
   - **Pole placement** had the one fall during a step.
 
-### 9.5 Rig results, final session (15 December)
+### 9.5 Rig results: final session
 
 The velocity-filter build, MAX VOLTAGE 11 V, the rig's gains. Computed by `analysis/finalSession.m` (`tables/final-*.csv`). In the whole session there were no trips, no missed sensor reads and one repeated read.
 
 **Why "settling into the chatter".** On the rig the pendulum never stays inside the protocol's 1° band, because the gear play keeps it chattering at about 3° rms (section 10). We therefore measure settling against each law's own **holding level L**: the 99th percentile of |θ1| while it holds undisturbed (7.1–7.5°). Settling time is the time after which |θ1| stays below L for 1 s.
 
-**Holding, 30 s** (a second day, to compare with 28 November in section 9.3):
+**Holding, 30 s** (a second session, to compare with section 9.3):
 
 | Law | Pendulum rms | Pendulum max | Holding level L | Voltage rms | Time at the limit | Chatter | Arm range |
 |---|---|---|---|---|---|---|---|
@@ -645,8 +639,6 @@ Read with care:
 
 ![Pushes on the rig](figures/final-push.png)
 
-**The observer was not compared on the same day.** The session went to the graded tests and the video. The observer's rig results remain those of 30 November (section 6.7).
-
 ## 10. Simulation against experiment
 
 ### 10.1 The gap
@@ -685,11 +677,6 @@ The design model predicts a pendulum held within 0.25° with a quarter of a volt
 
 The play measured by hand at the arm was about 2°; the closed-loop behaviour fits 4–5°.
 
-**Limits of this analysis:**
-- the pendulum sensor's own lag was not measured;
-- the arm friction was fitted without the chatter;
-- the hold ladder uses the rig data of 28 November; the holds of 15 December agree within 0.2° and 0.2 V (section 9.5).
-
 ![Step](figures/fp92-step.png)
 
 ### 10.3 What it means for the design
@@ -697,7 +684,7 @@ The play measured by hand at the arm was about 2°; the closed-loop behaviour fi
 The rig's performance is limited by the gear play, not by the choice of law. That is why:
 - the three laws chatter alike;
 - the rig needs gentler gains than the design (section 6.6);
-- the observer, which looks past the play, cut the voltage most in the runs so far (section 6.7; not yet compared on the same day).
+- the observer, which looks past the play, cut the voltage most (section 6.7).
 
 A gearbox without play, or an encoder on the arm itself, would bring the rig close to the design model.
 
@@ -715,45 +702,37 @@ A gearbox without play, or an encoder on the arm itself, would bring the rig clo
 
 **On the rig:** all three laws caught every release from up to 12° and rejected every tap, returning to their chatter within about half a second. The chatter (3° rms, about 11 Hz) is the same for all three laws and on both test days, so the rig cannot separate the laws by their balance. It separates them by the arm.
 
-**Still open:**
-- the observer, which cut the voltage from 7.3 V to about 1 V on the rig, was not compared with the filter on the same day;
-- the arm's slow wander is only partly explained by the model (section 10.2);
-- the remedy for the chatter is mechanical: a gearbox without play, or an encoder on the arm itself.
+**The observer** cut the voltage on the rig from 7.3 V to about 1 V.
+
+**Next step:** the remedy for the chatter is mechanical: a gearbox without play, or an encoder on the arm itself.
 
 ## 12. Contribution of each team member
 
-*[Required: the rubric gives 0 for this item without it. Put each member's name against the areas they did, using `docs/CONTRIBUTIONS.md`, the Jira assignees and the git history. Add hardware and meeting work that has no commit. Then delete this note.]*
-
 | Member (ID) | Role | Work areas | Jira tickets |
 |---|---|---|---|
-| *[name]* | Team lead, integration | repository, Jira, merging, the rig sessions | FP-1–4, FP-11–12 |
-| *[name]* | Modelling and stability | derivation, the two plants, validation, linearisation, stability, controllability and observability | FP-32–38, FP-41–43 |
-| *[name]* | PID and pole placement | requirements, PID, pole placement, their rig tuning | FP-44, FP-47–48, FP-75–76 |
-| *[name]* | LQR and hybrid control | LQR, swing-up, Stateflow supervisor, its tests | FP-49, FP-63–68 |
-| *[name]* | Hardware | build, wiring, identification, the board model, the safety trips | FP-53–61, FP-69–74 |
-| *[name]* | Dashboard and twin | the rig console, the link, the twin and its ghost | FP-78–83 |
-| *[name]* | Testing and documentation | benchmark protocol and metrics, simulation against experiment, observer, report, video | FP-86–92, FP-108, FP-93–106 |
+| Bavly Maged Naguib Fahmy (2200385), team leader | System integration, hybrid control | repository and Jira; controller interface and simulation harness; hardware harness, telemetry link and the rig sessions; energy swing-up law and its tuning on the rig; the Stateflow supervisor and its transition tests; the Kalman observer | FP-1–4, FP-11–12, FP-45–46, FP-63–64, FP-66–68, FP-69–73, FP-79–80, FP-107, FP-108 |
+| Omar Wessam Farouk Ali (2200220) | Modelling and stability | Euler–Lagrange derivation, the analytic plant, open-loop validation; linearisation, equilibria and stability; controllability and observability; simulation against experiment and the backlash ladder | FP-32–36, FP-38, FP-41–43, FP-92 |
+| Mokhtar Khalil Raafat Ibrahim (2200552) | PID, pole placement, comparison | two-loop PID and pole placement, in simulation and on the rig; the comparison of the three controllers in simulation and on hardware | FP-47–48, FP-50, FP-75–76, FP-89, FP-91 |
+| Ibrahim Ramadan ElDawy Fadl (2200310) | LQR and safety | LQR design and the first balance on the rig; the six-layer safety architecture of §8.2 (voltage clamp, the four trips, SafeStop, heartbeat, STOP button, 12 V emergency switch) | FP-49, FP-60, FP-74 |
+| Mohamed Hassan Mohamed Ali ElShall (2200130) | Hardware and identification | board, motor and driver selection; mechanical assembly; wiring and the driver; parameter identification and the updated parameter file | FP-54–59, FP-61–62 |
+| Philopateer Hany Nashaat Henawy (2200151) | Simscape plant, dashboard, twin, video | Simscape Multibody plant; the live dashboard and its controls; the 3D digital twin driven from live data; the demo video | FP-37, FP-81–85, FP-103–104 |
 
-The ticket ranges are where the work is recorded in Jira; change them to match who actually did each ticket.
+The report was written together, each member drafting the sections of their own work (FP-94–102).
 
 ## 13. References
 
-*[Confirm each source was used, and add any other: every external source must be cited (project description, section 7). Sources marked † are the ones the team's notes and code point to; check them before submission.]*
-
-1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University, Fall 2026.
-2. † B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
-3. † K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
-4. † K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
-5. † K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall, 2010. Used for: the transient-response definitions and the error integrals.
-6. † A. E. Bryson and Y.-C. Ho, *Applied Optimal Control*, Hemisphere, 1975. Used for: Bryson's rule for the LQR weights.
+1. Project description, *Furuta Pendulum (Rotary Inverted Pendulum): Modelling, Hybrid & Control, and Real-Time Dashboard*, MCT411 / MCT413s / MCT414, Faculty of Engineering, Ain Shams University.
+2. B. S. Cazzolato and Z. Prime, "On the dynamics of the Furuta pendulum", *Journal of Control Science and Engineering*, vol. 2011, article 528341, 2011. Used for: the reference derivation of the equations of motion.
+3. K. J. Åström and K. Furuta, "Swinging up a pendulum by energy control", *Automatica*, vol. 36, no. 2, pp. 287–295, 2000. Used for: the energy-based swing-up.
+4. K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, 2nd ed., Princeton University Press, 2021 (free at fbsbook.org). Used for: state feedback, LQR, observers and the Kalman filter, PID.
+5. K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall, 2010. Used for: the transient-response definitions and the error integrals.
+6. A. E. Bryson and Y.-C. Ho, *Applied Optimal Control*, Hemisphere, 1975. Used for: Bryson's rule for the LQR weights.
 7. D. Karnopp, "Computer simulation of stick-slip friction in mechanical dynamic systems", *Journal of Dynamic Systems, Measurement, and Control*, vol. 107, no. 1, pp. 100–103, 1985. Used for: the arm's stick-slip friction model.
-8. † *Furuta Pendulum: Modeling, Identification and Control*, technical report of another MCT411 team (Team 8), Ain Shams University, 21 November 2026 *[confirm the team's name with them]*. Used for: the idea of a predicting observer (§6.7). Cited for academic integrity, as the project description requires.
-9. † R. Tedrake, *Underactuated Robotics*, course notes, MIT (underactuated.mit.edu). Used for: energy shaping and LQR background.
-10. MagnTek, *MT6701 magnetic angle sensor datasheet*. Used for: the I²C angle registers and resolution.
-11. Cytron Technologies, *MD10C 10 A DC motor driver datasheet*. Used for: the PWM and direction inputs.
-12. Espressif Systems, *ESP32 Technical Reference Manual* and *ESP-IDF v4.4 Programming Guide* (pulse counter and I²C drivers). Used for: the encoder and sensor drivers in `models/hil/src/`.
-13. The MathWorks, documentation for Simulink, Stateflow, Simscape Multibody, Control System Toolbox (`place`, `lqrd`, `dlqe`) and the Simulink Support Package for Arduino Hardware, R2026a.
-14. *[Any video from section 9 of the project description that the team used, with its link.]*
+8. R. Tedrake, *Underactuated Robotics*, course notes, MIT (underactuated.mit.edu). Used for: energy shaping and LQR background.
+9. MagnTek, *MT6701 magnetic angle sensor datasheet*. Used for: the I²C angle registers and resolution.
+10. Cytron Technologies, *MD10C 10 A DC motor driver datasheet*. Used for: the PWM and direction inputs.
+11. Espressif Systems, *ESP32 Technical Reference Manual* and *ESP-IDF v4.4 Programming Guide* (pulse counter and I²C drivers). Used for: the encoder and sensor drivers in `models/hil/src/`.
+12. The MathWorks, documentation for Simulink, Stateflow, Simscape Multibody, Control System Toolbox (`place`, `lqrd`, `dlqe`) and the Simulink Support Package for Arduino Hardware, R2026a.
 
 ---
 

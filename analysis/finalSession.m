@@ -172,7 +172,7 @@ for k = 1:3
     xlabel(ax, "time from release (s)");
     if k == 1, ylabel(ax, "pendulum from upright (deg)"); end
 end
-title(tl, "Rig, 15 Dec: releases from 5–12°, three per law. Green: the law's own chatter while holding");
+title(tl, "Rig: releases from 5–12°, three per law. Green: the law's own chatter while holding");
 exportgraphics(f, file, Resolution=150);
 close(f);
 end
@@ -194,7 +194,7 @@ for k = 1:3
     title(ax, names.(laws(k)));
 end
 xlabel(tl, "time (s)");
-title(tl, "Rig, 15 Dec: pendulum during the pushes (4-5 taps per run). Green: the law's own chatter while holding");
+title(tl, "Rig: pendulum during the pushes (4-5 taps per run). Green: the law's own chatter while holding");
 exportgraphics(f, file, Resolution=150);
 close(f);
 end
